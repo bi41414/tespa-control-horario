@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4DBFE6">
+  <title>TESPA · Control horario</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Inicio de sesión -->
+  <section id="vista-login" class="vista" hidden>
+    <img src="icons/logo.png" alt="TESPA" class="logo-grande">
+    <h1>Control horario</h1>
+    <form id="form-login">
+      <label>Correo
+        <input type="email" id="login-email" autocomplete="username" required>
+      </label>
+      <label>Contraseña
+        <input type="password" id="login-pass" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="btn btn-principal">Entrar</button>
+      <button type="button" id="btn-olvido" class="btn-enlace">He olvidado mi contraseña</button>
+      <p id="login-msg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <!-- App -->
+  <section id="vista-app" class="vista" hidden>
+    <header class="cabecera">
+      <img src="icons/logo.png" alt="TESPA" class="logo-peq">
+      <div class="cabecera-usuario">
+        <span id="usuario-nombre"></span>
+        <button id="btn-salir" class="btn-enlace">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Pestaña Hoy -->
+      <div id="tab-hoy" class="tab">
+        <p id="hoy-fecha" class="fecha"></p>
+        <p id="hoy-reloj" class="reloj"></p>
+        <p id="hoy-estado" class="estado"></p>
+        <button id="btn-fichar" class="btn btn-fichar" disabled>Cargando…</button>
+        <button id="btn-secundario" class="btn btn-secundario" hidden></button>
+        <p id="fichar-msg" class="msg" role="status"></p>
+
+        <div class="resumen">
+          <div><span id="horas-hoy">0 h 00 min</span><small>Hoy</small></div>
+          <div><span id="horas-semana">0 h 00 min</span><small>Esta semana</small></div>
+          <div><span id="horas-extra">0 h 00 min</span><small>Extra semana</small></div>
+        </div>
+
+        <div id="hoy-cuadrante" class="tarjeta" hidden></div>
+
+        <h2>Fichajes de hoy</h2>
+        <ul id="lista-hoy" class="lista"></ul>
+      </div>
+
+      <!-- Pestaña Cuadrante -->
+      <div id="tab-cuadrante" class="tab" hidden>
+        <div class="nav-semana">
+          <button id="sem-ant" class="btn-enlace" aria-label="Semana anterior">‹ Anterior</button>
+          <strong id="sem-titulo"></strong>
+          <button id="sem-sig" class="btn-enlace" aria-label="Semana siguiente">Siguiente ›</button>
+        </div>
+        <div id="cuadrante-semana"></div>
+      </div>
+
+      <!-- Pestaña Historial -->
+      <div id="tab-historial" class="tab" hidden>
+        <h2>Últimos 31 días</h2>
+        <table class="tabla">
+          <thead><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Comida</th><th>Horas</th></tr></thead>
+          <tbody id="historial-cuerpo"></tbody>
+        </table>
+        <p class="nota">Si ves un error en tus fichajes, avisa a tu responsable para que lo corrija. Las correcciones quedan registradas.</p>
+      </div>
+    </main>
+
+    <nav class="pestanas">
+      <button data-tab="tab-hoy" class="activa">Hoy</button>
+      <button data-tab="tab-cuadrante">Cuadrante</button>
+      <button data-tab="tab-historial">Historial</button>
+    </nav>
+  </section>
+
+  <section id="vista-error" class="vista" hidden>
+    <img src="icons/logo.png" alt="TESPA" class="logo-grande">
+    <p id="error-msg" class="msg"></p>
+    <button id="btn-salir-error" class="btn btn-secundario">Cerrar sesión</button>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

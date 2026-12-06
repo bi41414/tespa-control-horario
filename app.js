@@ -1,0 +1,304 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {
+  getFirestore, doc, getDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
+import {
+  TIPOS, fechaMadrid, horaMadrid, sumarDias, lunesDe, nombreDia,
+  siguienteAccion, calcularDia, horasExtra, formatoHoras,
+} from './calculos.js';
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = (id) => document.getElementById(id);
+let usuario = null;      // datos de usuarios/{uid}
+let fichajesHoy = [];
+let semanaCuadrante = lunesDe(fechaMadrid());
+let ocupado = false;
+
+function mostrar(vista) {
+  for (const v of ['vista-login', 'vista-app', 'vista-error']) $(v).hidden = v !== vista;
+}
+
+function msg(id, texto, tipo = '') {
+  const el = $(id);
+  el.textContent = texto;
+  el.className = 'msg ' + tipo;
+}
+
+// ---------- Sesión ----------
+$('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msg('login-msg', 'Entrando…');
+  try {
+    await signInWithEmailAndPassword(auth, $('login-email').value.trim(), $('login-pass').value);
+  } catch (err) {
+    msg('login-msg', 'Correo o contraseña incorrectos.', 'error');
+  }
+});
+
+$('btn-olvido').addEventListener('click', async () => {
+  const email = $('login-email').value.trim();
+  if (!email) return msg('login-msg', 'Escribe tu correo y vuelve a pulsar.', 'error');
+  try {
+    await sendPasswordResetEmail(auth, email);
+    msg('login-msg', 'Te hemos enviado un correo para cambiar la contraseña.', 'ok');
+  } catch {
+    msg('login-msg', 'No se pudo enviar el correo. Revisa la dirección.', 'error');
+  }
+});
+
+for (const id of ['btn-salir', 'btn-salir-error']) $(id).addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { usuario = null; return mostrar('vista-login'); }
+  try {
+    const snap = await getDoc(doc(db, 'usuarios', user.uid));
+    if (!snap.exists() || snap.data().activo !== true) {
+      msg('error-msg', 'Tu usuario no está dado de alta o está desactivado. Habla con tu responsable.', 'error');
+      return mostrar('vista-error');
+    }
+    usuario = { uid: user.uid, ...snap.data() };
+    $('usuario-nombre').textContent = usuario.nombre || user.email;
+    mostrar('vista-app');
+    await cargarHoy();
+  } catch (err) {
+    console.error(err);
+    msg('error-msg', 'No se pudo cargar tu información. Comprueba la conexión.', 'error');
+    mostrar('vista-error');
+  }
+});
+
+// ---------- Datos ----------
+async function fichajesDesde(fechaInicio, fechaFin) {
+  const q = query(
+    collection(db, 'usuarios', usuario.uid, 'fichajes'),
+    where('fecha', '>=', fechaInicio), where('fecha', '<=', fechaFin), orderBy('fecha'),
+  );
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data(), ts: d.data().ts?.toDate() }))
+    .filter((f) => f.ts)
+    .sort((a, b) => a.ts - b.ts);
+}
+
+function agruparPorDia(fichajes) {
+  const dias = {};
+  for (const f of fichajes) (dias[f.fecha] ??= []).push(f);
+  return dias;
+}
+
+async function cuadranteDe(lunes) {
+  const snap = await getDoc(doc(db, 'cuadrantes', `${lunes}_${usuario.uid}`));
+  return snap.exists() ? snap.data().dias || {} : {};
+}
+
+// ---------- Pestaña Hoy ----------
+async function cargarHoy() {
+  const hoy = fechaMadrid();
+  const lunes = lunesDe(hoy);
+  const semana = await fichajesDesde(lunes, hoy);
+  const porDia = agruparPorDia(semana);
+  fichajesHoy = porDia[hoy] || [];
+
+  const ahora = new Date();
+  let semanaMs = 0;
+  for (const [fecha, lista] of Object.entries(porDia)) {
+    semanaMs += calcularDia(lista, fecha === hoy ? ahora : null).trabajoMs;
+  }
+  const hoyMs = calcularDia(fichajesHoy, ahora).trabajoMs;
+  $('horas-hoy').textContent = formatoHoras(hoyMs);
+  $('horas-semana').textContent = formatoHoras(semanaMs);
+  $('horas-extra').textContent = formatoHoras(horasExtra(semanaMs));
+
+  $('hoy-fecha').textContent = nombreDia(hoy);
+  pintarBotones();
+  pintarListaHoy();
+
+  try {
+    const dias = await cuadranteDe(lunes);
+    pintarTarjetaCuadrante($('hoy-cuadrante'), dias[hoy], 'Tu cuadrante de hoy');
+  } catch { /* sin cuadrante */ }
+}
+
+function pintarBotones() {
+  const acc = siguienteAccion(fichajesHoy);
+  $('hoy-estado').textContent = acc.estado;
+  const b = $('btn-fichar');
+  b.textContent = 'Fichar ' + TIPOS[acc.principal].toLowerCase();
+  b.dataset.tipo = acc.principal;
+  b.className = 'btn btn-fichar' + (acc.principal === 'salida' ? ' salida' : acc.principal.includes('comida') ? ' comida' : '');
+  b.disabled = ocupado;
+  const s = $('btn-secundario');
+  s.hidden = !acc.secundario;
+  if (acc.secundario) {
+    s.textContent = 'Fichar ' + TIPOS[acc.secundario].toLowerCase() + ' sin comida';
+    s.dataset.tipo = acc.secundario;
+    s.disabled = ocupado;
+  }
+}
+
+function pintarListaHoy() {
+  const ul = $('lista-hoy');
+  ul.replaceChildren();
+  if (!fichajesHoy.length) {
+    const li = document.createElement('li');
+    li.textContent = 'Todavía no has fichado hoy.';
+    ul.append(li);
+    return;
+  }
+  for (const f of fichajesHoy) {
+    const li = document.createElement('li');
+    const izq = document.createElement('span');
+    izq.textContent = TIPOS[f.tipo];
+    if (!f.geo) {
+      const aviso = document.createElement('div');
+      aviso.className = 'sin-geo';
+      aviso.textContent = 'Sin ubicación';
+      izq.append(aviso);
+    }
+    const der = document.createElement('strong');
+    der.textContent = horaMadrid(f.ts);
+    li.append(izq, der);
+    ul.append(li);
+  }
+}
+
+function pintarTarjetaCuadrante(el, dia, titulo) {
+  if (!dia) { el.hidden = true; return; }
+  el.hidden = false;
+  el.replaceChildren();
+  const h = document.createElement('strong');
+  h.textContent = titulo;
+  const dl = document.createElement('dl');
+  for (const [k, etiqueta] of [['responsable', 'Responsable'], ['puesto', 'Puesto'], ['trabajo', 'Trabajo'], ['observaciones', 'Observaciones']]) {
+    if (!dia[k]) continue;
+    const dt = document.createElement('dt'); dt.textContent = etiqueta;
+    const dd = document.createElement('dd'); dd.textContent = dia[k];
+    dl.append(dt, dd);
+  }
+  el.append(h, dl);
+}
+
+// ---------- Fichar ----------
+function obtenerUbicacion() {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) return resolve({ geo: null, geoError: 'no_disponible' });
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ geo: { lat: p.coords.latitude, lng: p.coords.longitude, precision: Math.round(p.coords.accuracy) }, geoError: null }),
+      (e) => resolve({ geo: null, geoError: e.code === 1 ? 'denegada' : e.code === 3 ? 'tiempo_agotado' : 'no_disponible' }),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  });
+}
+
+async function fichar(tipo) {
+  if (ocupado) return;
+  if (!navigator.onLine) return msg('fichar-msg', 'Sin conexión. Conéctate a internet para fichar.', 'error');
+  ocupado = true; pintarBotones();
+  msg('fichar-msg', 'Obteniendo ubicación…');
+  const { geo, geoError } = await obtenerUbicacion();
+  msg('fichar-msg', 'Guardando…');
+  try {
+    const ahora = new Date();
+    await Promise.race([
+      addDoc(collection(db, 'usuarios', usuario.uid, 'fichajes'), {
+        tipo,
+        ts: serverTimestamp(),
+        tsDispositivo: ahora,
+        fecha: fechaMadrid(ahora),
+        geo,
+        geoError,
+        origen: 'app',
+      }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000)),
+    ]);
+    msg('fichar-msg', `${TIPOS[tipo]} registrada a las ${horaMadrid(ahora)}` + (geo ? '.' : ' (sin ubicación).'), geo ? 'ok' : '');
+    if (!geo && geoError === 'denegada') {
+      msg('fichar-msg', `${TIPOS[tipo]} registrada, pero sin ubicación: activa el permiso de ubicación para esta app.`, 'error');
+    }
+  } catch (err) {
+    console.error(err);
+    msg('fichar-msg', 'No se pudo guardar el fichaje. Inténtalo de nuevo.', 'error');
+  } finally {
+    ocupado = false;
+    await cargarHoy();
+  }
+}
+
+$('btn-fichar').addEventListener('click', (e) => fichar(e.currentTarget.dataset.tipo));
+$('btn-secundario').addEventListener('click', (e) => {
+  if (confirm('¿Seguro que quieres fichar la salida sin haber fichado la comida?')) fichar(e.currentTarget.dataset.tipo);
+});
+
+// ---------- Cuadrante ----------
+async function cargarCuadrante() {
+  const cont = $('cuadrante-semana');
+  const domingo = sumarDias(semanaCuadrante, 6);
+  $('sem-titulo').textContent = `${nombreDia(semanaCuadrante, { day: 'numeric', month: 'short' })} – ${nombreDia(domingo, { day: 'numeric', month: 'short' })}`;
+  cont.textContent = 'Cargando…';
+  try {
+    const dias = await cuadranteDe(semanaCuadrante);
+    cont.replaceChildren();
+    for (let i = 0; i < 5; i++) {
+      const f = sumarDias(semanaCuadrante, i);
+      const tarjeta = document.createElement('div');
+      tarjeta.className = 'tarjeta';
+      if (dias[f]) pintarTarjetaCuadrante(tarjeta, dias[f], nombreDia(f));
+      else { tarjeta.textContent = `${nombreDia(f)}: sin asignar`; }
+      cont.append(tarjeta);
+    }
+  } catch {
+    cont.textContent = 'No se pudo cargar el cuadrante.';
+  }
+}
+$('sem-ant').addEventListener('click', () => { semanaCuadrante = sumarDias(semanaCuadrante, -7); cargarCuadrante(); });
+$('sem-sig').addEventListener('click', () => { semanaCuadrante = sumarDias(semanaCuadrante, 7); cargarCuadrante(); });
+
+// ---------- Historial ----------
+async function cargarHistorial() {
+  const hoy = fechaMadrid();
+  const desde = sumarDias(hoy, -30);
+  const cuerpo = $('historial-cuerpo');
+  cuerpo.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+  try {
+    const porDia = agruparPorDia(await fichajesDesde(desde, hoy));
+    cuerpo.replaceChildren();
+    for (const fecha of Object.keys(porDia).sort().reverse()) {
+      const r = calcularDia(porDia[fecha], fecha === hoy ? new Date() : null);
+      const tr = document.createElement('tr');
+      const celdas = [
+        nombreDia(fecha, { weekday: 'short', day: 'numeric', month: 'short' }),
+        r.entrada ? horaMadrid(r.entrada) : '—',
+        r.salida ? horaMadrid(r.salida) : '—',
+        r.comidaMs ? formatoHoras(r.comidaMs) : '—',
+        formatoHoras(r.trabajoMs),
+      ];
+      for (const c of celdas) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+      if (r.incidencias.length) { tr.className = 'incidencia'; tr.title = r.incidencias.join(', '); }
+      cuerpo.append(tr);
+    }
+    if (!cuerpo.children.length) cuerpo.innerHTML = '<tr><td colspan="5">Sin fichajes en este periodo.</td></tr>';
+  } catch {
+    cuerpo.innerHTML = '<tr><td colspan="5">No se pudo cargar el historial.</td></tr>';
+  }
+}
+
+// ---------- Pestañas y reloj ----------
+document.querySelectorAll('.pestanas button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.pestanas button').forEach((x) => x.classList.toggle('activa', x === b));
+  document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== b.dataset.tab; });
+  if (b.dataset.tab === 'tab-hoy') cargarHoy();
+  if (b.dataset.tab === 'tab-cuadrante') cargarCuadrante();
+  if (b.dataset.tab === 'tab-historial') cargarHistorial();
+}));
+
+setInterval(() => { $('hoy-reloj').textContent = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date()); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario) cargarHoy(); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -1,0 +1,47 @@
+rules_version = '2';
+// Reglas de seguridad de TESPA Control horario.
+// - Nadie puede borrar ni modificar un fichaje (registro de jornada inalterable).
+// - La hora del fichaje la pone el servidor (ts == request.time).
+// - Cada operario solo ve lo suyo; cada responsable ve su equipo (obra o planta); el administrador ve todo.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function autenticado() { return request.auth != null; }
+    function yo() { return get(/databases/$(db)/documents/usuarios/$(request.auth.uid)).data; }
+    function activo() { return autenticado() && yo().activo == true; }
+    function esAdmin() { return activo() && yo().rol == 'admin'; }
+    function esResponsable() { return activo() && yo().rol in ['responsable', 'admin']; }
+    function gestiona(uid) {
+      return esAdmin() || (esResponsable() && get(/databases/$(db)/documents/usuarios/$(uid)).data.equipo == yo().equipo);
+    }
+
+    match /usuarios/{uid} {
+      allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+      allow create, update: if esAdmin();
+      allow delete: if false; // las bajas se marcan con activo = false
+
+      match /fichajes/{fid} {
+        allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+        allow create: if request.auth.uid == uid && activo()
+          && request.resource.data.keys().hasOnly(['tipo', 'ts', 'tsDispositivo', 'fecha', 'geo', 'geoError', 'origen'])
+          && request.resource.data.tipo in ['entrada', 'inicio_comida', 'fin_comida', 'salida']
+          && request.resource.data.ts == request.time
+          && request.resource.data.origen == 'app'
+          && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10;
+        allow update, delete: if false;
+      }
+    }
+
+    // Cuadrante semanal: documento "<lunes>_<uid>" con { uid, semana, dias: { 'YYYY-MM-DD': {responsable, puesto, trabajo, observaciones} } }
+    match /cuadrantes/{id} {
+      allow read: if autenticado() && (resource == null || resource.data.uid == request.auth.uid || gestiona(resource.data.uid));
+      allow create, update: if esResponsable() && gestiona(request.resource.data.uid);
+      allow delete: if esAdmin();
+    }
+
+    // Catálogos de puestos y trabajos
+    match /catalogos/{id} {
+      allow read: if activo();
+      allow write: if esAdmin();
+    }
+  }
+}

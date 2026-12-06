@@ -1,0 +1,75 @@
+:root {
+  --azul: #4DBFE6;
+  --azul-osc: #1E8FB8;
+  --negro: #1F1F1D;
+  --gris: #6B6B68;
+  --gris-claro: #F2F4F5;
+  --verde: #2E9E5B;
+  --ambar: #D9930D;
+  --rojo: #D64545;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--negro);
+  background: #fff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+[hidden] { display: none !important; }
+
+.vista { max-width: 520px; margin: 0 auto; padding: 16px; }
+#vista-app { padding: 0 0 72px; }
+#vista-login, #vista-error { padding-top: 48px; text-align: center; }
+.logo-grande { width: 200px; }
+.logo-peq { height: 32px; }
+h1 { font-size: 1.4rem; margin: 8px 0 24px; }
+h2 { font-size: 1rem; margin: 24px 0 8px; }
+
+form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--gris); }
+input { font-size: 1rem; padding: 12px; border: 1px solid #CCD3D6; border-radius: 8px; }
+input:focus { outline: 2px solid var(--azul); border-color: var(--azul); }
+
+.btn { font-size: 1rem; font-weight: 600; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; width: 100%; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn-principal { background: var(--azul); color: #fff; }
+.btn-secundario { background: var(--gris-claro); color: var(--negro); margin-top: 8px; }
+.btn-enlace { background: none; border: 0; color: var(--azul-osc); font-size: .9rem; cursor: pointer; padding: 4px; }
+.btn-fichar { background: var(--azul); color: #fff; font-size: 1.4rem; padding: 28px 14px; border-radius: 20px; box-shadow: 0 4px 14px rgba(77,191,230,.35); }
+.btn-fichar.salida { background: var(--negro); box-shadow: none; }
+.btn-fichar.comida { background: var(--ambar); box-shadow: none; }
+
+.msg { min-height: 1.2em; font-size: .9rem; color: var(--gris); }
+.msg.error { color: var(--rojo); }
+.msg.ok { color: var(--verde); }
+
+.cabecera { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 3px solid var(--azul); }
+.cabecera-usuario { display: flex; flex-direction: column; align-items: flex-end; font-size: .9rem; }
+
+main { padding: 16px; }
+.fecha { margin: 0; color: var(--gris); text-transform: capitalize; }
+.reloj { font-size: 2.6rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.estado { margin: 0 0 16px; font-weight: 600; }
+
+.resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+.resumen div { background: var(--gris-claro); border-radius: 10px; padding: 10px; text-align: center; }
+.resumen span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+.resumen small { color: var(--gris); }
+
+.tarjeta { margin-top: 16px; border: 1px solid #DDE3E6; border-left: 4px solid var(--azul); border-radius: 8px; padding: 10px 12px; font-size: .95rem; }
+.tarjeta dt { color: var(--gris); font-size: .8rem; }
+.tarjeta dd { margin: 0 0 6px; }
+
+.lista { list-style: none; padding: 0; margin: 0; }
+.lista li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #EEE; }
+.lista .sin-geo { color: var(--ambar); font-size: .8rem; }
+
+.tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tabla th, .tabla td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #EEE; font-variant-numeric: tabular-nums; }
+.tabla th { color: var(--gris); font-weight: 600; }
+.tabla .incidencia { color: var(--rojo); }
+.nota { font-size: .85rem; color: var(--gris); }
+
+.nav-semana { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+.pestanas { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #fff; border-top: 1px solid #DDE3E6; padding-bottom: env(safe-area-inset-bottom); }
+.pestanas button { flex: 1; background: none; border: 0; padding: 16px 0; font-size: .95rem; color: var(--gris); cursor: pointer; }
+.pestanas button.activa { color: var(--azul-osc); font-weight: 700; box-shadow: inset 0 3px 0 var(--azul); }
