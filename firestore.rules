@@ -33,7 +33,9 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid} {
-      allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+      allow get: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+      // Listados: el administrador ve a todos; cada responsable, solo a su equipo (la consulta debe filtrar por equipo).
+      allow list: if esAdmin() || (esResponsable() && resource.data.equipo == yo().equipo);
       allow create, update: if esAdmin();
       allow delete: if false; // las bajas se marcan con activo = false
 
@@ -50,6 +52,29 @@ service cloud.firestore {
           && esHoyEnMadrid(request.resource.data.fecha)
           && ordenValido(uid, request.resource.data.fecha, request.resource.data.tipo);
         allow update, delete: if false;
+      }
+
+      // Correcciones del responsable: nunca se modifican ni se borran, quedan como historial.
+      match /correcciones/{cid} {
+        allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+        allow create: if gestiona(uid)
+          && request.resource.data.autor == request.auth.uid
+          && request.resource.data.creado == request.time
+          && request.resource.data.accion in ['fijar', 'anular']
+          && request.resource.data.tipo in ['entrada', 'inicio_comida', 'fin_comida', 'salida']
+          && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 3
+          && (request.resource.data.accion == 'anular' || request.resource.data.hora is timestamp);
+        allow update, delete: if false;
+      }
+
+      // Validación diaria (un documento por día y persona).
+      match /jornadas/{fecha} {
+        allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+        allow create, update: if gestiona(uid)
+          && request.resource.data.validadoPor == request.auth.uid
+          && request.resource.data.validadoEn == request.time
+          && request.resource.data.estado in ['validada', 'corregida', 'ausencia'];
+        allow delete: if false;
       }
     }
 

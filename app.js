@@ -8,7 +8,7 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 import {
   TIPOS, fechaMadrid, horaMadrid, sumarDias, lunesDe, nombreDia,
-  siguienteAccion, calcularDia, horasExtra, formatoHoras,
+  siguienteAccion, calcularDia, horasExtra, formatoHoras, aplicarCorrecciones,
 } from './calculos.js';
 
 const app = initializeApp(firebaseConfig);
@@ -65,8 +65,10 @@ onAuthStateChanged(auth, async (user) => {
     }
     usuario = { uid: user.uid, ...snap.data() };
     $('usuario-nombre').textContent = usuario.nombre || user.email;
-    // Las horas extra solo las ven responsables y administradores.
-    $('caja-extra').hidden = !['responsable', 'admin'].includes(usuario.rol);
+    // Las horas extra y el panel solo los ven responsables y administradores.
+    const gestor = ['responsable', 'admin'].includes(usuario.rol);
+    $('caja-extra').hidden = !gestor;
+    $('enlace-panel').hidden = !gestor;
     mostrar('vista-app');
     await cargarHoy();
   } catch (err) {
@@ -89,6 +91,29 @@ async function fichajesDesde(fechaInicio, fechaFin) {
     .sort((a, b) => a.ts - b.ts);
 }
 
+// Correcciones del responsable en un rango de fechas, agrupadas por día.
+async function correccionesDesde(fechaInicio, fechaFin) {
+  const q = query(
+    collection(db, 'usuarios', usuario.uid, 'correcciones'),
+    where('fecha', '>=', fechaInicio), where('fecha', '<=', fechaFin), orderBy('fecha'),
+  );
+  try {
+    const snap = await getDocs(q);
+    return agruparPorDia(snap.docs.map((d) => ({ ...d.data(), hora: d.data().hora?.toDate(), creado: d.data().creado?.toDate() || new Date() })));
+  } catch { return {}; }
+}
+
+// Fichajes efectivos (originales + correcciones) por día.
+async function efectivosDesde(fechaInicio, fechaFin) {
+  const [fich, corr] = await Promise.all([fichajesDesde(fechaInicio, fechaFin), correccionesDesde(fechaInicio, fechaFin)]);
+  const crudos = agruparPorDia(fich);
+  const res = {};
+  for (const fecha of new Set([...Object.keys(crudos), ...Object.keys(corr)])) {
+    res[fecha] = aplicarCorrecciones(crudos[fecha] || [], corr[fecha] || []);
+  }
+  return { crudos, efectivos: res };
+}
+
 function agruparPorDia(fichajes) {
   const dias = {};
   for (const f of fichajes) (dias[f.fecha] ??= []).push(f);
@@ -104,23 +129,23 @@ async function cuadranteDe(lunes) {
 async function cargarHoy() {
   const hoy = fechaMadrid();
   const lunes = lunesDe(hoy);
-  const semana = await fichajesDesde(lunes, hoy);
-  const porDia = agruparPorDia(semana);
-  fichajesHoy = porDia[hoy] || [];
+  const { crudos, efectivos: porDia } = await efectivosDesde(lunes, hoy);
+  fichajesHoy = crudos[hoy] || [];          // para saber qué se puede fichar
+  const efectivosHoy = porDia[hoy] || [];   // para horas y lista (con correcciones)
 
   const ahora = new Date();
   let semanaMs = 0;
   for (const [fecha, lista] of Object.entries(porDia)) {
     semanaMs += calcularDia(lista, fecha === hoy ? ahora : null).trabajoMs;
   }
-  const hoyMs = calcularDia(fichajesHoy, ahora).trabajoMs;
+  const hoyMs = calcularDia(efectivosHoy, ahora).trabajoMs;
   $('horas-hoy').textContent = formatoHoras(hoyMs);
   $('horas-semana').textContent = formatoHoras(semanaMs);
   $('horas-extra').textContent = formatoHoras(horasExtra(semanaMs));
 
   $('hoy-fecha').textContent = nombreDia(hoy);
   pintarBotones();
-  pintarListaHoy();
+  pintarListaHoy(efectivosHoy);
 
   try {
     const dias = await cuadranteDe(lunes);
@@ -148,20 +173,20 @@ function pintarBotones() {
   }
 }
 
-function pintarListaHoy() {
+function pintarListaHoy(lista) {
   const ul = $('lista-hoy');
   ul.replaceChildren();
-  if (!fichajesHoy.length) {
+  if (!lista.length) {
     const li = document.createElement('li');
     li.textContent = 'Todavía no has fichado hoy.';
     ul.append(li);
     return;
   }
-  for (const f of fichajesHoy) {
+  for (const f of lista) {
     const li = document.createElement('li');
     const izq = document.createElement('span');
-    izq.textContent = TIPOS[f.tipo];
-    if (!f.geo) {
+    izq.textContent = TIPOS[f.tipo] + (f.corregido ? ' (corregido por tu responsable)' : '');
+    if (!f.geo && !f.corregido) {
       const aviso = document.createElement('div');
       aviso.className = 'sin-geo';
       aviso.textContent = 'Sin ubicación';
@@ -276,7 +301,7 @@ async function cargarHistorial() {
   const cuerpo = $('historial-cuerpo');
   cuerpo.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
   try {
-    const porDia = agruparPorDia(await fichajesDesde(desde, hoy));
+    const { efectivos: porDia } = await efectivosDesde(desde, hoy);
     cuerpo.replaceChildren();
     for (const fecha of Object.keys(porDia).sort().reverse()) {
       const r = calcularDia(porDia[fecha], fecha === hoy ? new Date() : null);

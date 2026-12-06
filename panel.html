@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4DBFE6">
+  <title>TESPA · Panel del responsable</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="panel">
+  <section id="vista-cargando" class="vista"><p class="msg">Cargando…</p></section>
+
+  <section id="vista-sin-permiso" class="vista" hidden>
+    <img src="icons/logo.png" alt="TESPA" class="logo-grande">
+    <p class="msg error">Esta zona es solo para responsables y administradores.</p>
+    <a class="btn btn-principal" href="./">Ir a mi fichaje</a>
+  </section>
+
+  <section id="vista-panel" class="vista vista-ancha" hidden>
+    <header class="cabecera">
+      <img src="icons/logo.png" alt="TESPA" class="logo-peq">
+      <div class="cabecera-usuario">
+        <span id="usuario-nombre"></span>
+        <a href="./" class="btn-enlace">Mi fichaje</a>
+      </div>
+    </header>
+
+    <nav class="pestanas-arriba">
+      <button data-tab="tab-validar" class="activa">Validación</button>
+      <button data-tab="tab-cuadrante">Cuadrante</button>
+      <button data-tab="tab-personas" class="solo-admin">Personas</button>
+      <button data-tab="tab-listas" class="solo-admin">Listas</button>
+    </nav>
+
+    <main>
+      <div class="filtro-equipo solo-admin">
+        <label>Equipo
+          <select id="filtro-equipo">
+            <option value="">Todos</option>
+            <option value="obra">Obra</option>
+            <option value="produccion">Producción</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Validación diaria -->
+      <div id="tab-validar" class="tab">
+        <div class="barra">
+          <button id="val-ant" class="btn-enlace">‹ Día anterior</button>
+          <input type="date" id="val-fecha">
+          <button id="val-sig" class="btn-enlace">Día siguiente ›</button>
+        </div>
+        <p id="val-resumen" class="msg"></p>
+        <button id="val-todos" class="btn btn-principal">Validar todos los días sin incidencias</button>
+        <div id="val-lista"></div>
+      </div>
+
+      <!-- Cuadrante semanal -->
+      <div id="tab-cuadrante" class="tab" hidden>
+        <div class="barra">
+          <button id="cua-ant" class="btn-enlace">‹ Semana anterior</button>
+          <strong id="cua-titulo"></strong>
+          <button id="cua-sig" class="btn-enlace">Semana siguiente ›</button>
+        </div>
+        <div id="cua-dias" class="dias"></div>
+        <div class="acciones">
+          <button id="cua-copiar-semana" class="btn btn-secundario">Copiar semana anterior</button>
+          <button id="cua-copiar-dia" class="btn btn-secundario">Copiar este día al resto de la semana</button>
+        </div>
+        <div id="cua-lista"></div>
+        <button id="cua-guardar" class="btn btn-principal">Guardar cuadrante de la semana</button>
+        <p id="cua-msg" class="msg" role="status"></p>
+        <datalist id="dl-puestos"></datalist>
+        <datalist id="dl-trabajos"></datalist>
+      </div>
+
+      <!-- Personas (solo administrador) -->
+      <div id="tab-personas" class="tab" hidden>
+        <button id="per-nuevo" class="btn btn-principal">Dar de alta una persona</button>
+        <form id="per-form" class="tarjeta formulario" hidden>
+          <h2 id="per-form-titulo">Nueva persona</h2>
+          <label>Nombre y apellidos <input id="per-nombre" required></label>
+          <label>DNI <input id="per-dni"></label>
+          <label>Correo <input id="per-email" type="email" required></label>
+          <label id="per-pass-label">Contraseña provisional (mínimo 6 caracteres)
+            <input id="per-pass" type="text" minlength="6" autocomplete="off">
+          </label>
+          <label>Papel
+            <select id="per-rol">
+              <option value="operario">Operario</option>
+              <option value="responsable">Responsable</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </label>
+          <label>Equipo
+            <select id="per-equipo">
+              <option value="obra">Obra</option>
+              <option value="produccion">Producción</option>
+            </select>
+          </label>
+          <label class="check"><input id="per-activo" type="checkbox" checked> Activo (puede fichar)</label>
+          <div class="acciones">
+            <button type="submit" class="btn btn-principal">Guardar</button>
+            <button type="button" id="per-cancelar" class="btn btn-secundario">Cancelar</button>
+          </div>
+          <p id="per-msg" class="msg" role="status"></p>
+        </form>
+        <div id="per-lista"></div>
+      </div>
+
+      <!-- Listas (solo administrador) -->
+      <div id="tab-listas" class="tab" hidden>
+        <p class="nota">Una opción por línea. Aparecen como sugerencias al rellenar el cuadrante.</p>
+        <label>Puestos <textarea id="lis-puestos" rows="8"></textarea></label>
+        <label>Trabajos <textarea id="lis-trabajos" rows="8"></textarea></label>
+        <button id="lis-guardar" class="btn btn-principal">Guardar listas</button>
+        <p id="lis-msg" class="msg" role="status"></p>
+      </div>
+    </main>
+  </section>
+
+  <!-- Ventana para corregir o marcar ausencia -->
+  <dialog id="dlg">
+    <form id="dlg-form" method="dialog">
+      <h2 id="dlg-titulo"></h2>
+      <div id="dlg-correccion">
+        <label>Fichaje
+          <select id="dlg-tipo">
+            <option value="entrada">Entrada</option>
+            <option value="inicio_comida">Inicio comida</option>
+            <option value="fin_comida">Fin comida</option>
+            <option value="salida">Salida</option>
+          </select>
+        </label>
+        <label>Acción
+          <select id="dlg-accion">
+            <option value="fijar">Poner esta hora</option>
+            <option value="anular">Anular este fichaje</option>
+          </select>
+        </label>
+        <label id="dlg-hora-label">Hora <input id="dlg-hora" type="time"></label>
+      </div>
+      <div id="dlg-ausencia">
+        <label>Motivo <select id="dlg-motivo-aus"></select></label>
+      </div>
+      <label>Explicación (obligatoria, queda registrada) <input id="dlg-motivo" required minlength="3"></label>
+      <div class="acciones">
+        <button type="submit" value="ok" class="btn btn-principal">Guardar</button>
+        <button type="submit" value="cancelar" formnovalidate class="btn btn-secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

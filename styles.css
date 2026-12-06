@@ -74,3 +74,44 @@ main { padding: 16px; }
 .pestanas { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #fff; border-top: 1px solid #DDE3E6; padding-bottom: env(safe-area-inset-bottom); }
 .pestanas button { flex: 1; background: none; border: 0; padding: 16px 0; font-size: .95rem; color: var(--gris); cursor: pointer; }
 .pestanas button.activa { color: var(--azul-osc); font-weight: 700; box-shadow: inset 0 3px 0 var(--azul); }
+
+/* ---------- Panel del responsable ---------- */
+.vista-ancha { max-width: 900px; }
+body.panel #vista-panel { padding-bottom: 24px; }
+.pestanas-arriba { display: flex; border-bottom: 1px solid #DDE3E6; overflow-x: auto; }
+.pestanas-arriba button { flex: 1; background: none; border: 0; padding: 14px 8px; font-size: .95rem; color: var(--gris); cursor: pointer; white-space: nowrap; }
+.pestanas-arriba button.activa { color: var(--azul-osc); font-weight: 700; box-shadow: inset 0 -3px 0 var(--azul); }
+.barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.barra input[type=date] { padding: 8px; }
+.filtro-equipo { margin-bottom: 12px; }
+select, textarea { font: inherit; padding: 10px; border: 1px solid #CCD3D6; border-radius: 8px; background: #fff; width: 100%; }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.acciones .btn { width: auto; flex: 1; }
+.btn-peq { padding: 10px 12px; font-size: .9rem; }
+.tarjeta-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chip { font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.chip-verde { background: #E3F4EA; color: var(--verde); }
+.chip-ambar { background: #FBF0DA; color: #9A6A08; }
+.chip-rojo { background: #FBE6E6; color: var(--rojo); }
+.chip-gris { background: var(--gris-claro); color: var(--gris); }
+.rejilla4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rejilla4 .celda { background: var(--gris-claro); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; }
+.rejilla4 small { color: var(--gris); font-size: .75rem; }
+.corregido { color: var(--ambar); font-size: .75rem; font-weight: 400; }
+.geo { text-decoration: none; }
+.horas { margin: 8px 0 0; }
+.tarjeta-val, .tarjeta-cua { margin-top: 12px; }
+.rejilla-cua { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dias { display: flex; gap: 4px; margin: 8px 0; }
+.dias button { flex: 1; border: 1px solid #CCD3D6; background: #fff; border-radius: 8px; padding: 8px 0; cursor: pointer; font-size: .85rem; }
+.dias button.activa { background: var(--azul); color: #fff; border-color: var(--azul); font-weight: 700; }
+.formulario { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.formulario h2 { margin: 0; }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--negro); }
+tr.inactivo td { color: var(--gris); text-decoration: line-through; }
+dialog { border: 0; border-radius: 16px; padding: 20px; width: min(92vw, 420px); }
+dialog form { display: flex; flex-direction: column; gap: 10px; }
+dialog h2 { margin: 0 0 4px; font-size: 1.05rem; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+.cabecera-usuario a { text-decoration: none; }
+@media (max-width: 520px) { .rejilla4 { grid-template-columns: repeat(2, 1fr); } .rejilla-cua { grid-template-columns: 1fr; } }

@@ -48,3 +48,28 @@ test('botón siguiente', () => {
   // Aunque haya fichajes duplicados antiguos, cuenta lo ya hecho
   assert.equal(siguienteAccion([{ tipo: 'entrada' }, { tipo: 'salida' }, { tipo: 'entrada' }]).principal, null);
 });
+
+import { fechaHoraMadrid, aplicarCorrecciones } from '../calculos.js';
+
+test('hora de Madrid a Date, invierno y verano', () => {
+  assert.equal(fechaHoraMadrid('2026-12-07', '09:00').toISOString(), '2026-12-07T08:00:00.000Z');
+  assert.equal(fechaHoraMadrid('2026-07-07', '09:00').toISOString(), '2026-07-07T07:00:00.000Z');
+});
+
+test('correcciones: fijar cambia la hora, anular la quita, el original no se toca', () => {
+  const orig = [
+    { tipo: 'entrada', ts: t('09:10') }, { tipo: 'entrada', ts: t('09:12') }, { tipo: 'salida', ts: t('18:00') },
+  ];
+  const corr = [
+    { tipo: 'entrada', accion: 'fijar', hora: t('09:00'), creado: new Date(1), motivo: 'Olvido' },
+    { tipo: 'inicio_comida', accion: 'fijar', hora: t('14:00'), creado: new Date(2), motivo: 'x' },
+    { tipo: 'fin_comida', accion: 'fijar', hora: t('15:00'), creado: new Date(3), motivo: 'x' },
+  ];
+  const r = aplicarCorrecciones(orig, corr);
+  assert.deepEqual(r.map((f) => f.tipo), ['entrada', 'inicio_comida', 'fin_comida', 'salida']);
+  assert.equal(r[0].ts.getTime(), t('09:00').getTime());
+  assert.equal(calcularDia(r).trabajoMs, 8 * 3600000);
+  assert.equal(orig[0].ts.getTime(), t('09:10').getTime());
+  const anulada = aplicarCorrecciones(orig, [{ tipo: 'salida', accion: 'anular', creado: new Date(1) }]);
+  assert.deepEqual(anulada.map((f) => f.tipo), ['entrada']);
+});

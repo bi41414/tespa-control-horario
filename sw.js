@@ -1,7 +1,7 @@
 // Guarda la app para que abra rápido. Siempre intenta la red primero para tener la última versión.
 // Los fichajes NO se guardan sin conexión: la hora la pone el servidor.
-const CACHE = 'tespa-fichajes-v5';
-const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'calculos.js', 'firebase-config.js',
+const CACHE = 'tespa-fichajes-v6';
+const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'panel.html', 'panel.js', 'calculos.js', 'firebase-config.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-512.png', 'icons/logo.png'];
 
 self.addEventListener('install', (e) => {

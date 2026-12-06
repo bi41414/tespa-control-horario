@@ -106,3 +106,31 @@ export function formatoHoras(ms) {
   const min = Math.round(ms / 60000);
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 }
+
+// Convierte 'YYYY-MM-DD' + 'HH:MM' (hora de Madrid) en un Date.
+export function fechaHoraMadrid(fecha, hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const guess = new Date(`${fecha}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
+  for (const off of [1, 2]) {
+    const d = new Date(guess.getTime() - off * 3600000);
+    if (fechaMadrid(d) === fecha && horaMadrid(d) === `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`) return d;
+  }
+  return new Date(guess.getTime() - 3600000);
+}
+
+// Aplica las correcciones del responsable a los fichajes originales de un día.
+// Los originales no se tocan nunca; la corrección más reciente de cada tipo manda.
+// correcciones: [{tipo, accion: 'fijar'|'anular', hora: Date, creado: Date}]
+export function aplicarCorrecciones(fichajes, correcciones = []) {
+  const porTipo = {};
+  for (const f of [...fichajes].sort((a, b) => a.ts - b.ts)) {
+    if (!porTipo[f.tipo]) porTipo[f.tipo] = { ...f, corregido: false };
+  }
+  for (const c of [...correcciones].sort((a, b) => a.creado - b.creado)) {
+    if (c.accion === 'anular') delete porTipo[c.tipo];
+    else if (c.accion === 'fijar') porTipo[c.tipo] = { tipo: c.tipo, ts: c.hora, geo: porTipo[c.tipo]?.geo ?? null, corregido: true, motivo: c.motivo };
+  }
+  return Object.values(porTipo).sort((a, b) => a.ts - b.ts);
+}
+
+export const MOTIVOS_AUSENCIA = ['Vacaciones', 'Festivo', 'Baja médica', 'Permiso retribuido', 'Ausencia no justificada', 'Otro'];
