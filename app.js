@@ -265,6 +265,16 @@ async function fichar(tipo) {
   }
 }
 
+$('btn-probar-gps').addEventListener('click', async () => {
+  msg('fichar-msg', 'Comprobando ubicación…');
+  const { geo, geoError } = await obtenerUbicacion();
+  if (geo) msg('fichar-msg', `Ubicación correcta (precisión ${geo.precision} m). Ya puedes fichar.`, 'ok');
+  else msg('fichar-msg', {
+    denegada: 'El móvil bloquea la ubicación para esta web. Revisa los ajustes de ubicación de Safari o Chrome.',
+    tiempo_agotado: 'No se pudo obtener la ubicación a tiempo. Prueba al aire libre o con el wifi activado.',
+  }[geoError] || 'Este móvil no da la ubicación.', 'error');
+});
+
 $('btn-fichar').addEventListener('click', (e) => fichar(e.currentTarget.dataset.tipo));
 $('btn-secundario').addEventListener('click', (e) => {
   if (confirm('¿Seguro que quieres fichar la salida sin haber fichado la comida?')) fichar(e.currentTarget.dataset.tipo);
