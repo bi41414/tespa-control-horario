@@ -38,7 +38,7 @@ function copiarRango(desde, hasta) {
 function copiarFecha_(fecha) {
   const ss = hoja_();
   const registro = pestana_(ss, 'Registro de copias', ['Fecha copiada', 'Copiado el', 'Fichajes', 'Correcciones', 'Validaciones']);
-  const hechas = registro.getLastRow() > 1 ? registro.getRange(2, 1, registro.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  const hechas = registro.getLastRow() > 1 ? registro.getRange(2, 1, registro.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return String(r[0]).replace(/^'/, ''); }) : [];
   if (hechas.indexOf(fecha) >= 0) return; // ya copiada
 
   const mes = fecha.slice(0, 7);
