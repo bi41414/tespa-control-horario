@@ -45,7 +45,8 @@ input:focus { outline: 2px solid var(--azul); border-color: var(--azul); }
 .cabecera-usuario { display: flex; flex-direction: column; align-items: flex-end; font-size: .9rem; }
 
 main { padding: 16px; }
-.fecha { margin: 0; color: var(--gris); text-transform: capitalize; }
+.fecha { margin: 0; color: var(--gris); }
+.fecha::first-letter { text-transform: uppercase; }
 .reloj { font-size: 2.6rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .estado { margin: 0 0 16px; font-weight: 600; }
 

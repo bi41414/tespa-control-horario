@@ -1,6 +1,6 @@
 // Guarda la app para que abra rápido. Siempre intenta la red primero para tener la última versión.
 // Los fichajes NO se guardan sin conexión: la hora la pone el servidor.
-const CACHE = 'tespa-fichajes-v1';
+const CACHE = 'tespa-fichajes-v2';
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'calculos.js', 'firebase-config.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo.png'];
 
