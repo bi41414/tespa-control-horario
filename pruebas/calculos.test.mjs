@@ -73,3 +73,43 @@ test('correcciones: fijar cambia la hora, anular la quita, el original no se toc
   const anulada = aplicarCorrecciones(orig, [{ tipo: 'salida', accion: 'anular', creado: new Date(1) }]);
   assert.deepEqual(anulada.map((f) => f.tipo), ['entrada']);
 });
+
+import { resumenDia, resumenMes, rangoMes } from '../calculos.js';
+
+const dia = (fecha, ent, sal, extra = {}) => {
+  const ts = (h) => new Date(`${fecha}T${h}:00+01:00`);
+  const ef = ent ? [
+    { tipo: 'entrada', ts: ts(ent) }, { tipo: 'inicio_comida', ts: ts('14:00') },
+    { tipo: 'fin_comida', ts: ts('15:00') }, { tipo: 'salida', ts: ts(sal) },
+  ] : [];
+  return resumenDia(fecha, ef, extra.jornada || null, '2027-01-01');
+};
+
+test('rango de diciembre 2026 cubre semanas completas', () => {
+  assert.deepEqual(rangoMes('2026-12'), { desde: '2026-11-30', hasta: '2027-01-03', primero: '2026-12-01', ultimo: '2026-12-31' });
+});
+
+test('retraso, salida anticipada y horas', () => {
+  const d = dia('2026-12-07', '09:20', '17:30');
+  assert.equal(d.retrasoMin, 20);
+  assert.equal(d.anticipadaMin, 30);
+  assert.equal(d.trabajoMs, (7 * 60 + 10) * 60000); // 7 h 10 min
+  assert.equal(dia('2026-12-07', '09:04', '18:00').retrasoMin, 0); // dentro del margen
+});
+
+test('horas extra semanales con festivo y día sin fichar', () => {
+  const dias = {};
+  // Semana del 7 al 11 de diciembre: lunes 10 h, martes festivo, miércoles a viernes 9 h
+  dias['2026-12-07'] = dia('2026-12-07', '08:00', '19:00'); // 10 h
+  dias['2026-12-08'] = dia('2026-12-08', null, null, { jornada: { estado: 'ausencia', motivo: 'Festivo' } });
+  for (const f of ['2026-12-09', '2026-12-10', '2026-12-11']) dias[f] = dia(f, '09:00', '19:00'); // 9 h
+  const r = resumenMes('2026-12', dias);
+  const s = r.semanas.find((w) => w.lunes === '2026-12-07');
+  assert.equal(s.trabajoMs, 37 * 3600000);
+  assert.equal(s.referenciaH, 32);
+  assert.equal(s.extraMs, 5 * 3600000);
+  assert.equal(r.ausencias.Festivo, 1);
+  assert.equal(r.semanas.length, 4); // lunes 7, 14, 21, 28
+  const sinFichar = resumenDia('2026-12-14', [], null, '2027-01-01');
+  assert.ok(sinFichar.sinFichar);
+});

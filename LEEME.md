@@ -53,3 +53,15 @@ Todo es gratis y se hace con tu cuenta de Google en https://console.firebase.goo
 - `usuarios/{uid}/fichajes/{id}`: cada fichaje con `tipo`, `ts` (hora del servidor), `tsDispositivo`, `fecha`, `geo` {lat, lng, precision}, `geoError`, `origen`.
 - `cuadrantes/{lunes}_{uid}`: cuadrante semanal con `dias` { 'AAAA-MM-DD': {responsable, puesto, trabajo, observaciones} }.
 - Las correcciones del responsable (paso 3) irán en una colección aparte y nunca modificarán el fichaje original.
+
+## Copia de seguridad diaria en Google Drive (paso 4)
+
+Una sola vez, desde el ordenador y con la misma cuenta de Google de Firebase:
+
+1. Abre https://script.google.com y pulsa **Nuevo proyecto**. Ponle de nombre `TESPA copia de seguridad`.
+2. Borra el contenido de `Código.gs` y pega el de `copia-seguridad/Codigo.gs`.
+3. Rueda dentada **Configuración del proyecto** > marca **Mostrar el archivo de manifiesto "appsscript.json"**. Vuelve al editor, abre `appsscript.json` y sustituye su contenido por el de `copia-seguridad/appsscript.json`.
+4. Arriba, en el desplegable de funciones, elige **instalar** y pulsa **Ejecutar**. Acepta los permisos (Google avisará de que la app no está verificada: es tu propio script; pulsa "Configuración avanzada" > "Ir a…").
+5. Listo: en tu Drive aparece la hoja **TESPA - Copia de seguridad fichajes** y cada noche a las 3:00 se añade el día anterior.
+
+Para copiar días anteriores, ejecuta `copiarRango('2026-12-01', '2026-12-31')` desde el editor.

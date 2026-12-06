@@ -115,3 +115,31 @@ dialog h2 { margin: 0 0 4px; font-size: 1.05rem; }
 dialog::backdrop { background: rgba(0,0,0,.4); }
 .cabecera-usuario a { text-decoration: none; }
 @media (max-width: 520px) { .rejilla4 { grid-template-columns: repeat(2, 1fr); } .rejilla-cua { grid-template-columns: 1fr; } }
+
+/* ---------- Informes ---------- */
+.barra label { flex-direction: row; align-items: center; gap: 6px; }
+.barra select, .barra input[type=month] { width: auto; padding: 8px; }
+.titulo-informe { text-transform: capitalize; }
+.tabla .destacado { font-weight: 700; color: var(--azul-osc); }
+.tabla tr.incidencia td, .tabla td.incidencia { color: var(--rojo); }
+.detalle-persona { margin-top: 12px; }
+.detalle-persona summary { cursor: pointer; }
+.detalle-persona h3 { font-size: .95rem; margin: 14px 0 6px; }
+#inf-salida { overflow-x: auto; }
+
+/* Hojas de horas extra para la nómina */
+body.imprimir-nomina { padding: 24px; }
+.hoja-nomina { page-break-after: always; max-width: 700px; margin: 0 auto 48px; }
+.hoja-nomina h2 { text-transform: none; margin: 16px 0; }
+.hoja-nomina .total { font-size: 1.1rem; margin-top: 16px; }
+.firmas { display: flex; justify-content: space-between; margin-top: 80px; gap: 40px; }
+.firmas div { flex: 1; border-top: 1px solid var(--negro); padding-top: 6px; text-align: center; color: var(--gris); }
+
+@media print {
+  .no-imprimir, .cabecera, .pestanas-arriba, .filtro-equipo, .pestanas, #vista-panel .tab:not(#tab-informes) { display: none !important; }
+  .vista { max-width: none; padding: 0; }
+  main { padding: 0; }
+  .tarjeta { border: 0; padding: 0; }
+  details > summary { list-style: none; font-size: 1.1rem; margin-top: 24px; }
+  .detalle-persona { page-break-before: always; }
+}

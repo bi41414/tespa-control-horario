@@ -31,6 +31,7 @@
     <nav class="pestanas-arriba">
       <button data-tab="tab-validar" class="activa">Validación</button>
       <button data-tab="tab-cuadrante">Cuadrante</button>
+      <button data-tab="tab-informes">Informes</button>
       <button data-tab="tab-personas" class="solo-admin">Personas</button>
       <button data-tab="tab-listas" class="solo-admin">Listas</button>
     </nav>
@@ -75,6 +76,22 @@
         <p id="cua-msg" class="msg" role="status"></p>
         <datalist id="dl-puestos"></datalist>
         <datalist id="dl-trabajos"></datalist>
+      </div>
+
+      <!-- Informes -->
+      <div id="tab-informes" class="tab" hidden>
+        <div class="barra no-imprimir">
+          <label>Mes <input type="month" id="inf-mes"></label>
+          <label>Persona <select id="inf-persona"></select></label>
+          <button id="inf-generar" class="btn btn-principal btn-peq">Ver informe</button>
+        </div>
+        <div class="acciones no-imprimir">
+          <button id="inf-excel" class="btn btn-secundario btn-peq" disabled>Descargar Excel</button>
+          <button id="inf-pdf" class="btn btn-secundario btn-peq" disabled>Imprimir / PDF</button>
+          <button id="inf-nomina" class="btn btn-secundario btn-peq" disabled>Hojas de horas extra para la nómina</button>
+        </div>
+        <p id="inf-msg" class="msg no-imprimir" role="status"></p>
+        <div id="inf-salida"></div>
       </div>
 
       <!-- Personas (solo administrador) -->

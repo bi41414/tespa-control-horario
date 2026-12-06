@@ -134,3 +134,86 @@ export function aplicarCorrecciones(fichajes, correcciones = []) {
 }
 
 export const MOTIVOS_AUSENCIA = ['Vacaciones', 'Festivo', 'Baja médica', 'Permiso retribuido', 'Ausencia no justificada', 'Otro'];
+
+// ---------- Informes ----------
+export const JORNADA = { entrada: '09:00', salida: '18:00', margenMin: 5, horasDia: 8 };
+// Motivos que reducen las horas de referencia de la semana (no cuentan como falta).
+export const AUSENCIAS_JUSTIFICADAS = ['Vacaciones', 'Festivo', 'Baja médica', 'Permiso retribuido'];
+
+function minutosDelDia(d) {
+  const [h, m] = horaMadrid(d).split(':').map(Number);
+  return h * 60 + m;
+}
+const aMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+export const esLaborable = (fecha) => ![0, 6].includes(new Date(fecha + 'T12:00:00Z').getUTCDay());
+
+// Resumen de un día ya con correcciones aplicadas.
+export function resumenDia(fecha, efectivos, jornada, hoy) {
+  const esHoy = fecha === hoy;
+  const calc = calcularDia(efectivos, esHoy ? new Date() : null);
+  const entrada = efectivos.find((f) => f.tipo === 'entrada')?.ts || null;
+  const salida = efectivos.find((f) => f.tipo === 'salida')?.ts || null;
+  const retrasoMin = entrada ? Math.max(0, minutosDelDia(entrada) - aMin(JORNADA.entrada)) : 0;
+  const anticipadaMin = salida ? Math.max(0, aMin(JORNADA.salida) - minutosDelDia(salida)) : 0;
+  const ausencia = jornada?.estado === 'ausencia' ? jornada.motivo || 'Ausencia' : null;
+  return {
+    fecha, entrada, salida,
+    trabajoMs: calc.trabajoMs, comidaMs: calc.comidaMs,
+    incidencias: esHoy ? [] : calc.incidencias,
+    retrasoMin: retrasoMin > JORNADA.margenMin ? retrasoMin : 0,
+    anticipadaMin: anticipadaMin > JORNADA.margenMin ? anticipadaMin : 0,
+    ausencia,
+    justificada: !!ausencia && AUSENCIAS_JUSTIFICADAS.includes(ausencia),
+    sinFichar: esLaborable(fecha) && !efectivos.length && !ausencia && fecha < hoy,
+    estado: jornada?.estado || (efectivos.length ? 'pendiente' : null),
+    corregido: efectivos.some((f) => f.corregido),
+  };
+}
+
+// Horas extra de una semana (lunes a domingo): lo que pase de 40 h, restando 8 h
+// por cada día laborable con ausencia justificada (vacaciones, festivo, baja, permiso).
+export function resumenSemana(lunes, dias) {
+  let trabajoMs = 0, justificados = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = dias[sumarDias(lunes, i)];
+    if (!d) continue;
+    trabajoMs += d.trabajoMs;
+    if (d.justificada && i < 5) justificados++;
+  }
+  const referenciaH = Math.max(0, HORAS_SEMANA - JORNADA.horasDia * justificados);
+  return { lunes, trabajoMs, referenciaH, extraMs: horasExtra(trabajoMs, referenciaH) };
+}
+
+// Informe de un mes 'YYYY-MM'. diasPorFecha: { fecha: resumenDia }.
+// Las semanas se asignan al mes en que cae su lunes.
+export function resumenMes(mes, diasPorFecha) {
+  const primero = mes + '-01';
+  const ultimo = sumarDias(sumarDias(primero, 32).slice(0, 8) + '01', -1);
+  const dias = Object.values(diasPorFecha).filter((d) => d.fecha >= primero && d.fecha <= ultimo).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const semanas = [];
+  for (let l = lunesDe(primero); l <= ultimo; l = sumarDias(l, 7)) {
+    if (l >= primero) semanas.push(resumenSemana(l, diasPorFecha));
+  }
+  const ausencias = {};
+  for (const d of dias) if (d.ausencia) ausencias[d.ausencia] = (ausencias[d.ausencia] || 0) + 1;
+  return {
+    mes, primero, ultimo, dias, semanas, ausencias,
+    trabajoMs: dias.reduce((s, d) => s + d.trabajoMs, 0),
+    extraMs: semanas.reduce((s, w) => s + w.extraMs, 0),
+    diasTrabajados: dias.filter((d) => d.trabajoMs > 0).length,
+    retrasos: dias.filter((d) => d.retrasoMin).length,
+    retrasoMin: dias.reduce((s, d) => s + d.retrasoMin, 0),
+    anticipadas: dias.filter((d) => d.anticipadaMin).length,
+    sinFichar: dias.filter((d) => d.sinFichar).length,
+    incidencias: dias.filter((d) => d.incidencias.length).length,
+    sinValidar: dias.filter((d) => d.estado === 'pendiente').length,
+  };
+}
+
+// Rango de fechas que hay que leer para el informe de un mes (semanas completas).
+export function rangoMes(mes) {
+  const primero = mes + '-01';
+  const ultimo = sumarDias(sumarDias(primero, 32).slice(0, 8) + '01', -1);
+  let ultimoLunes = lunesDe(ultimo);
+  return { desde: lunesDe(primero), hasta: sumarDias(ultimoLunes, 6), primero, ultimo };
+}

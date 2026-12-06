@@ -9,6 +9,7 @@ import { firebaseConfig } from './firebase-config.js';
 import {
   TIPOS, MOTIVOS_AUSENCIA, fechaMadrid, horaMadrid, sumarDias, lunesDe, nombreDia,
   calcularDia, formatoHoras, aplicarCorrecciones, fechaHoraMadrid,
+  resumenDia, resumenMes, rangoMes,
 } from './calculos.js';
 
 const app = initializeApp(firebaseConfig);
@@ -86,6 +87,7 @@ function refrescarPestana() {
   if (pestana === 'tab-cuadrante') cargarCuadrante();
   if (pestana === 'tab-personas') pintarPersonas();
   if (pestana === 'tab-listas') cargarListas();
+  if (pestana === 'tab-informes') prepararInformes();
 }
 
 // ---------- Validación ----------
@@ -417,4 +419,152 @@ $('lis-guardar').addEventListener('click', async () => {
     msg('lis-msg', 'Listas guardadas.', 'ok');
     cargarListas();
   } catch (e) { console.error(e); msg('lis-msg', 'No se pudieron guardar.', 'error'); }
+});
+
+// ---------- Informes ----------
+let informe = null; // [{ p, r }]
+
+function prepararInformes() {
+  if (!$('inf-mes').value) $('inf-mes').value = fechaMadrid().slice(0, 7);
+  const actual = $('inf-persona').value;
+  $('inf-persona').replaceChildren(el('option', { value: '' }, 'Todas'),
+    ...personasFiltradas({ soloActivos: false }).map((p) => el('option', { value: p.uid, selected: p.uid === actual }, p.nombre)));
+}
+
+async function leerRango(p, desde, hasta) {
+  const rango = (col) => getDocs(query(collection(db, 'usuarios', p.uid, col), where('fecha', '>=', desde), where('fecha', '<=', hasta)));
+  const [fs, cs, js] = await Promise.all([rango('fichajes'), rango('correcciones'), rango('jornadas')]);
+  const porFecha = (docs, map) => {
+    const r = {};
+    for (const d of docs) { const x = map(d.data()); (r[x.fecha] ||= []).push(x); }
+    return r;
+  };
+  const fich = porFecha(fs.docs, (x) => ({ ...x, ts: x.ts?.toDate() }));
+  const corr = porFecha(cs.docs, (x) => ({ ...x, hora: x.hora?.toDate(), creado: x.creado?.toDate() || new Date() }));
+  const jor = {};
+  for (const d of js.docs) jor[d.data().fecha] = d.data();
+  const hoy = fechaMadrid();
+  const dias = {};
+  for (let f = desde; f <= hasta && f <= hoy; f = sumarDias(f, 1)) {
+    const ef = aplicarCorrecciones((fich[f] || []).filter((x) => x.ts), corr[f] || []);
+    dias[f] = resumenDia(f, ef, jor[f] || null, hoy);
+  }
+  return dias;
+}
+
+$('inf-generar').addEventListener('click', generarInforme);
+async function generarInforme() {
+  const mes = $('inf-mes').value;
+  if (!mes) return;
+  const uid = $('inf-persona').value;
+  const gente = personasFiltradas({ soloActivos: false }).filter((p) => !uid || p.uid === uid);
+  const { desde, hasta } = rangoMes(mes);
+  msg('inf-msg', 'Calculando…');
+  $('inf-salida').replaceChildren();
+  try {
+    informe = await Promise.all(gente.map(async (p) => ({ p, r: resumenMes(mes, await leerRango(p, desde, hasta)) })));
+  } catch (e) {
+    console.error(e);
+    msg('inf-msg', 'No se pudo generar el informe. Revisa que las reglas estén publicadas.', 'error');
+    return;
+  }
+  informe = informe.filter(({ p, r }) => p.activo || r.trabajoMs > 0);
+  msg('inf-msg', '');
+  for (const id of ['inf-excel', 'inf-pdf', 'inf-nomina']) $(id).disabled = !informe.length;
+  pintarInforme(mes);
+}
+
+const h = (ms) => formatoHoras(ms);
+const hDec = (ms) => (ms / 3600000).toFixed(2).replace('.', ',');
+const nombreMes = (mes) => new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(mes + '-15T12:00:00Z'));
+
+function pintarInforme(mes) {
+  const titulo = el('h2', { class: 'titulo-informe' }, `Informe de ${nombreMes(mes)}`);
+  const resumen = el('table', { class: 'tabla' },
+    el('thead', {}, el('tr', {}, ['Persona', 'Equipo', 'Días', 'Horas', 'Extra', 'Retrasos', 'Ausencias', 'Sin fichar', 'Sin validar'].map((t) => el('th', {}, t)))),
+    el('tbody', {}, informe.map(({ p, r }) => el('tr', {},
+      el('td', {}, p.nombre), el('td', {}, EQUIPOS[p.equipo] || ''), el('td', {}, r.diasTrabajados),
+      el('td', {}, h(r.trabajoMs)), el('td', { class: r.extraMs ? 'destacado' : '' }, h(r.extraMs)),
+      el('td', {}, r.retrasos ? `${r.retrasos} (${r.retrasoMin} min)` : '0'),
+      el('td', {}, Object.entries(r.ausencias).map(([k, v]) => `${k}: ${v}`).join(', ') || '0'),
+      el('td', { class: r.sinFichar ? 'incidencia' : '' }, r.sinFichar),
+      el('td', {}, r.sinValidar)))));
+  const detalles = informe.map(({ p, r }) => el('details', { class: 'tarjeta detalle-persona' },
+    el('summary', {}, el('strong', {}, p.nombre), ` · ${h(r.trabajoMs)} · extra ${h(r.extraMs)}`),
+    el('h3', {}, 'Horas extra por semana'),
+    el('table', { class: 'tabla' },
+      el('thead', {}, el('tr', {}, ['Semana', 'Trabajadas', 'Referencia', 'Extra'].map((t) => el('th', {}, t)))),
+      el('tbody', {}, r.semanas.map((w) => el('tr', {},
+        el('td', {}, `${nombreDia(w.lunes, { day: 'numeric', month: 'short' })} – ${nombreDia(sumarDias(w.lunes, 6), { day: 'numeric', month: 'short' })}`),
+        el('td', {}, h(w.trabajoMs)), el('td', {}, `${w.referenciaH} h`), el('td', { class: w.extraMs ? 'destacado' : '' }, h(w.extraMs)))))),
+    el('h3', {}, 'Día a día'),
+    el('table', { class: 'tabla tabla-dias' },
+      el('thead', {}, el('tr', {}, ['Día', 'Entrada', 'Salida', 'Comida', 'Horas', 'Observaciones'].map((t) => el('th', {}, t)))),
+      el('tbody', {}, r.dias.map((d) => el('tr', { class: d.sinFichar || d.incidencias.length ? 'incidencia' : '' },
+        el('td', {}, nombreDia(d.fecha, { weekday: 'short', day: 'numeric' })),
+        el('td', {}, d.entrada ? horaMadrid(d.entrada) : '—'),
+        el('td', {}, d.salida ? horaMadrid(d.salida) : '—'),
+        el('td', {}, d.comidaMs ? h(d.comidaMs) : '—'),
+        el('td', {}, d.trabajoMs ? h(d.trabajoMs) : '—'),
+        el('td', {}, observaciones(d))))))));
+  $('inf-salida').replaceChildren(titulo, resumen,
+    el('p', { class: 'nota' }, 'Horas extra: lo que pasa de 40 h en la semana (lunes a domingo). Cada día de vacaciones, festivo, baja o permiso resta 8 h a esas 40. Cada semana cuenta en el mes en que cae su lunes. Retraso: entrada después de las 9:05.'),
+    ...detalles);
+}
+
+function observaciones(d) {
+  const o = [];
+  if (d.ausencia) o.push(d.ausencia);
+  if (d.sinFichar) o.push('No fichó');
+  if (d.retrasoMin) o.push(`Retraso ${d.retrasoMin} min`);
+  if (d.anticipadaMin) o.push(`Salida ${d.anticipadaMin} min antes`);
+  if (d.incidencias.length) o.push(d.incidencias.join(', '));
+  if (d.corregido) o.push('Corregido');
+  if (d.estado === 'pendiente') o.push('Sin validar');
+  return o.join(' · ');
+}
+
+// Excel: CSV con separador ";" y BOM, que Excel en español abre directamente.
+$('inf-excel').addEventListener('click', () => {
+  const mes = $('inf-mes').value;
+  const filas = [['Persona', 'DNI', 'Equipo', 'Fecha', 'Entrada', 'Salida', 'Comida (h)', 'Horas (h)', 'Retraso (min)', 'Salida anticipada (min)', 'Ausencia', 'Estado', 'Observaciones']];
+  for (const { p, r } of informe) {
+    for (const d of r.dias) {
+      filas.push([p.nombre, p.dni || '', EQUIPOS[p.equipo] || '', d.fecha, d.entrada ? horaMadrid(d.entrada) : '', d.salida ? horaMadrid(d.salida) : '',
+        hDec(d.comidaMs), hDec(d.trabajoMs), d.retrasoMin, d.anticipadaMin, d.ausencia || '', d.estado || '', observaciones(d)]);
+    }
+  }
+  filas.push([]);
+  filas.push(['Persona', 'DNI', 'Semana (lunes)', 'Horas trabajadas', 'Horas de referencia', 'Horas extra']);
+  for (const { p, r } of informe) for (const w of r.semanas) filas.push([p.nombre, p.dni || '', w.lunes, hDec(w.trabajoMs), w.referenciaH, hDec(w.extraMs)]);
+  const csv = '\ufeff' + filas.map((f) => f.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `TESPA-fichajes-${mes}.csv` });
+  document.body.append(a); a.click(); a.remove();
+});
+
+$('inf-pdf').addEventListener('click', () => {
+  document.querySelectorAll('#inf-salida details').forEach((d) => { d.open = true; });
+  window.print();
+});
+
+// Hoja por persona con el total de horas extra del mes, para entregar con la nómina.
+$('inf-nomina').addEventListener('click', () => {
+  const mes = $('inf-mes').value;
+  const hojas = informe.filter(({ r }) => r.extraMs > 0 || r.trabajoMs > 0).map(({ p, r }) => el('section', { class: 'hoja-nomina' },
+    el('img', { src: 'icons/logo.png', alt: 'TESPA', class: 'logo-peq' }),
+    el('h2', {}, `Resumen de horas extraordinarias · ${nombreMes(mes)}`),
+    el('p', {}, el('strong', {}, 'Trabajador: '), p.nombre, p.dni ? ` · DNI ${p.dni}` : ''),
+    el('table', { class: 'tabla' },
+      el('thead', {}, el('tr', {}, ['Semana', 'Horas trabajadas', 'Referencia', 'Horas extra'].map((t) => el('th', {}, t)))),
+      el('tbody', {}, r.semanas.map((w) => el('tr', {},
+        el('td', {}, `${nombreDia(w.lunes, { day: 'numeric', month: 'short' })} – ${nombreDia(sumarDias(w.lunes, 6), { day: 'numeric', month: 'short' })}`),
+        el('td', {}, h(w.trabajoMs)), el('td', {}, `${w.referenciaH} h`), el('td', {}, h(w.extraMs)))))),
+    el('p', { class: 'total' }, 'Total horas extra del mes: ', el('strong', {}, h(r.extraMs))),
+    el('div', { class: 'firmas' }, el('div', {}, 'Firma de la empresa'), el('div', {}, 'Recibí, el trabajador'))));
+  const ventana = window.open('', '_blank');
+  if (!ventana) return alert('Permite las ventanas emergentes para imprimir las hojas.');
+  ventana.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Horas extra ${mes}</title><link rel="stylesheet" href="${new URL('styles.css', location.href)}"><base href="${location.href}"></head><body class="imprimir-nomina"></body></html>`);
+  ventana.document.close();
+  ventana.document.body.append(...hojas.map((x) => ventana.document.importNode(x, true)));
+  setTimeout(() => ventana.print(), 500);
 });
