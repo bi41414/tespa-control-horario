@@ -42,22 +42,23 @@ function copiarFecha_(fecha) {
   if (hechas.indexOf(fecha) >= 0) return; // ya copiada
 
   const mes = fecha.slice(0, 7);
+  const f_ = "'" + fecha; // como texto, para que la hoja no la convierta en fecha
   const fichajes = [], correcciones = [], validaciones = [];
   listarUsuarios_().forEach(function (u) {
     consulta_(u.id, 'fichajes', fecha).forEach(function (f) {
-      fichajes.push([fecha, u.nombre, u.dni, u.equipo, f.tipo, hora_(f.ts), f.ts || '', f.geo ? f.geo.lat : '', f.geo ? f.geo.lng : '', f.geo ? f.geo.precision : '', f.geoError || '', f._id]);
+      fichajes.push([f_, u.nombre, u.dni, u.equipo, f.tipo, hora_(f.ts), f.ts || '', f.geo ? f.geo.lat : '', f.geo ? f.geo.lng : '', f.geo ? f.geo.precision : '', f.geoError || '', f._id]);
     });
     consulta_(u.id, 'correcciones', fecha).forEach(function (c) {
-      correcciones.push([fecha, u.nombre, c.tipo, c.accion, c.hora ? hora_(c.hora) : '', c.motivo, c.autorNombre || c.autor, c.creado || '']);
+      correcciones.push([f_, u.nombre, c.tipo, c.accion, c.hora ? hora_(c.hora) : '', c.motivo, c.autorNombre || c.autor, c.creado || '']);
     });
     consulta_(u.id, 'jornadas', fecha).forEach(function (j) {
-      validaciones.push([fecha, u.nombre, j.estado, j.motivo || '', j.nota || '', ((j.horasMs || 0) / 3600000).toFixed(2), j.validadoPorNombre || j.validadoPor, j.validadoEn || '']);
+      validaciones.push([f_, u.nombre, j.estado, j.motivo || '', j.nota || '', ((j.horasMs || 0) / 3600000).toFixed(2), j.validadoPorNombre || j.validadoPor, j.validadoEn || '']);
     });
   });
   anadir_(pestana_(ss, 'Fichajes ' + mes, ['Fecha', 'Persona', 'DNI', 'Equipo', 'Tipo', 'Hora (Madrid)', 'Hora servidor (UTC)', 'Latitud', 'Longitud', 'Precisión (m)', 'Error ubicación', 'ID']), fichajes);
   anadir_(pestana_(ss, 'Correcciones ' + mes, ['Fecha', 'Persona', 'Fichaje', 'Acción', 'Hora nueva', 'Motivo', 'Corregido por', 'Cuándo (UTC)']), correcciones);
   anadir_(pestana_(ss, 'Validaciones ' + mes, ['Fecha', 'Persona', 'Estado', 'Motivo ausencia', 'Nota', 'Horas', 'Validado por', 'Cuándo (UTC)']), validaciones);
-  registro.appendRow([fecha, Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd HH:mm'), fichajes.length, correcciones.length, validaciones.length]);
+  registro.appendRow([f_, Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd HH:mm'), fichajes.length, correcciones.length, validaciones.length]);
 }
 
 // ---------- Firestore (con tu propia cuenta de Google, propietaria del proyecto) ----------
