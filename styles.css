@@ -50,7 +50,7 @@ main { padding: 16px; }
 .reloj { font-size: 2.6rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .estado { margin: 0 0 16px; font-weight: 600; }
 
-.resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+.resumen { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 20px; }
 .resumen div { background: var(--gris-claro); border-radius: 10px; padding: 10px; text-align: center; }
 .resumen span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
 .resumen small { color: var(--gris); }

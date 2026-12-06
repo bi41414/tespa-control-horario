@@ -65,6 +65,8 @@ onAuthStateChanged(auth, async (user) => {
     }
     usuario = { uid: user.uid, ...snap.data() };
     $('usuario-nombre').textContent = usuario.nombre || user.email;
+    // Las horas extra solo las ven responsables y administradores.
+    $('caja-extra').hidden = !['responsable', 'admin'].includes(usuario.rol);
     mostrar('vista-app');
     await cargarHoy();
   } catch (err) {
