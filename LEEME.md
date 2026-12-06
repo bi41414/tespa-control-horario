@@ -16,7 +16,7 @@ Todo es gratis y se hace con tu cuenta de Google en https://console.firebase.goo
    - Firestore Database > Iniciar colección `usuarios` > ID del documento = el UID. Campos:
      - `nombre` (string): nombre y apellidos
      - `rol` (string): `operario`, `responsable` o `admin`
-     - `equipo` (string): `obra` o `planta`
+     - `equipo` (string): `obra` o `produccion`
      - `activo` (boolean): `true`
    - Empieza por ti (rol `admin`) y un operario de prueba.
 

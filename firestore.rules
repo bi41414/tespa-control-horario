@@ -2,7 +2,7 @@ rules_version = '2';
 // Reglas de seguridad de TESPA Control horario.
 // - Nadie puede borrar ni modificar un fichaje (registro de jornada inalterable).
 // - La hora del fichaje la pone el servidor (ts == request.time).
-// - Cada operario solo ve lo suyo; cada responsable ve su equipo (obra o planta); el administrador ve todo.
+// - Cada operario solo ve lo suyo; cada responsable ve su equipo (obra o produccion); el administrador ve todo.
 service cloud.firestore {
   match /databases/{db}/documents {
     function autenticado() { return request.auth != null; }
