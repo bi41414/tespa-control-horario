@@ -3,7 +3,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, collection, query, where, orderBy, getDocs, addDoc, serverTimestamp,
+  getFirestore, doc, getDoc, setDoc, collection, query, where, orderBy, getDocs, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import {
@@ -130,6 +130,9 @@ function pintarBotones() {
   const acc = siguienteAccion(fichajesHoy);
   $('hoy-estado').textContent = acc.estado;
   const b = $('btn-fichar');
+  b.hidden = !acc.principal;
+  $('btn-secundario').hidden = true;
+  if (!acc.principal) return;
   b.textContent = 'Fichar ' + TIPOS[acc.principal].toLowerCase();
   b.dataset.tipo = acc.principal;
   b.className = 'btn btn-fichar' + (acc.principal === 'salida' ? ' salida' : acc.principal.includes('comida') ? ' comida' : '');
@@ -206,12 +209,14 @@ async function fichar(tipo) {
   msg('fichar-msg', 'Guardando…');
   try {
     const ahora = new Date();
+    const fecha = fechaMadrid(ahora);
+    // ID fijo "<fecha>_<tipo>": la base de datos rechaza un segundo fichaje del mismo tipo el mismo día.
     await Promise.race([
-      addDoc(collection(db, 'usuarios', usuario.uid, 'fichajes'), {
+      setDoc(doc(db, 'usuarios', usuario.uid, 'fichajes', `${fecha}_${tipo}`), {
         tipo,
         ts: serverTimestamp(),
         tsDispositivo: ahora,
-        fecha: fechaMadrid(ahora),
+        fecha,
         geo,
         geoError,
         origen: 'app',
@@ -224,7 +229,9 @@ async function fichar(tipo) {
     }
   } catch (err) {
     console.error(err);
-    msg('fichar-msg', 'No se pudo guardar el fichaje. Inténtalo de nuevo.', 'error');
+    msg('fichar-msg', err?.code === 'permission-denied'
+      ? `No se puede fichar: ${TIPOS[tipo].toLowerCase()} ya registrada hoy o fuera de orden.`
+      : 'No se pudo guardar el fichaje. Inténtalo de nuevo.', 'error');
   } finally {
     ocupado = false;
     await cargarHoy();

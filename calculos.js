@@ -34,15 +34,19 @@ export function nombreDia(fecha, opciones = { weekday: 'long', day: 'numeric', m
   return new Intl.DateTimeFormat('es-ES', { ...opciones, timeZone: 'UTC' }).format(new Date(fecha + 'T12:00:00Z'));
 }
 
-// Qué botón mostrar según el último fichaje del día.
+// Qué botón mostrar según los fichajes del día. Cada tipo solo se puede fichar una vez al día.
 export function siguienteAccion(fichajesDia) {
-  const ultimo = fichajesDia.length ? fichajesDia[fichajesDia.length - 1].tipo : null;
+  const hechos = new Set(fichajesDia.map((f) => f.tipo));
+  const ultimo = hechos.has('salida') ? 'salida'
+    : hechos.has('fin_comida') ? 'fin_comida'
+    : hechos.has('inicio_comida') ? 'inicio_comida'
+    : hechos.has('entrada') ? 'entrada' : null;
   switch (ultimo) {
     case null: return { principal: 'entrada', secundario: null, estado: 'Sin fichar hoy' };
     case 'entrada': return { principal: 'inicio_comida', secundario: 'salida', estado: 'Trabajando' };
     case 'inicio_comida': return { principal: 'fin_comida', secundario: null, estado: 'En la comida' };
     case 'fin_comida': return { principal: 'salida', secundario: null, estado: 'Trabajando (comida hecha)' };
-    case 'salida': return { principal: 'entrada', secundario: null, estado: 'Jornada terminada' };
+    case 'salida': return { principal: null, secundario: null, estado: 'Jornada terminada. ¡Hasta mañana!' };
     default: return { principal: 'entrada', secundario: null, estado: '' };
   }
 }

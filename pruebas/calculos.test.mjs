@@ -43,4 +43,8 @@ test('botón siguiente', () => {
   const e = siguienteAccion([{ tipo: 'entrada' }]);
   assert.equal(e.principal, 'inicio_comida'); assert.equal(e.secundario, 'salida');
   assert.equal(siguienteAccion([{ tipo: 'entrada' }, { tipo: 'inicio_comida' }]).principal, 'fin_comida');
+  // Tras la salida no se puede volver a fichar ese día
+  assert.equal(siguienteAccion([{ tipo: 'entrada' }, { tipo: 'salida' }]).principal, null);
+  // Aunque haya fichajes duplicados antiguos, cuenta lo ya hecho
+  assert.equal(siguienteAccion([{ tipo: 'entrada' }, { tipo: 'salida' }, { tipo: 'entrada' }]).principal, null);
 });

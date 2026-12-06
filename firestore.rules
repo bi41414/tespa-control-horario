@@ -14,6 +14,24 @@ service cloud.firestore {
       return esAdmin() || (esResponsable() && get(/databases/$(db)/documents/usuarios/$(uid)).data.equipo == yo().equipo);
     }
 
+    function hecho(uid, fecha, tipo) {
+      return exists(/databases/$(db)/documents/usuarios/$(uid)/fichajes/$(fecha + '_' + tipo));
+    }
+    // La fecha debe ser la de hoy en Madrid (UTC+1 en invierno, UTC+2 en verano).
+    function coincide(p, t) { return int(p[0]) == t.year() && int(p[1]) == t.month() && int(p[2]) == t.day(); }
+    function esHoyEnMadrid(fecha) {
+      let p = fecha.split('-');
+      return p.size() == 3
+        && (coincide(p, request.time + duration.value(1, 'h')) || coincide(p, request.time + duration.value(2, 'h')));
+    }
+    // Orden: entrada > inicio comida > fin comida > salida (la comida se puede saltar).
+    function ordenValido(uid, f, tipo) {
+      return tipo == 'entrada'
+        || (tipo == 'inicio_comida' && hecho(uid, f, 'entrada') && !hecho(uid, f, 'salida'))
+        || (tipo == 'fin_comida' && hecho(uid, f, 'inicio_comida') && !hecho(uid, f, 'salida'))
+        || (tipo == 'salida' && hecho(uid, f, 'entrada') && (!hecho(uid, f, 'inicio_comida') || hecho(uid, f, 'fin_comida')));
+    }
+
     match /usuarios/{uid} {
       allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
       allow create, update: if esAdmin();
@@ -21,12 +39,16 @@ service cloud.firestore {
 
       match /fichajes/{fid} {
         allow read: if autenticado() && (request.auth.uid == uid || gestiona(uid));
+        // Un fichaje de cada tipo por día: el ID es "<fecha>_<tipo>" y no se puede sobrescribir.
         allow create: if request.auth.uid == uid && activo()
           && request.resource.data.keys().hasOnly(['tipo', 'ts', 'tsDispositivo', 'fecha', 'geo', 'geoError', 'origen'])
           && request.resource.data.tipo in ['entrada', 'inicio_comida', 'fin_comida', 'salida']
           && request.resource.data.ts == request.time
           && request.resource.data.origen == 'app'
-          && request.resource.data.fecha is string && request.resource.data.fecha.size() == 10;
+          && request.resource.data.fecha is string
+          && fid == request.resource.data.fecha + '_' + request.resource.data.tipo
+          && esHoyEnMadrid(request.resource.data.fecha)
+          && ordenValido(uid, request.resource.data.fecha, request.resource.data.tipo);
         allow update, delete: if false;
       }
     }
