@@ -482,15 +482,22 @@ function pintarPersonas() {
     el('p', { class: 'nota' }, '«Dar de baja» quita a la persona de la app: ya no puede entrar ni fichar, y deja de salir en validación y cuadrante. Sus registros se conservan, como exige la ley (4 años), y siguen saliendo en los informes de los meses que trabajó.'));
 }
 
+// Aviso (no bloqueo) si se pasa del máximo de administradores o responsables activos.
+// Devuelve true si se puede seguir.
+function superaMaximo(rol, uid) {
+  const max = MAXIMOS[rol];
+  if (!max) return true;
+  const otros = personas.filter((x) => x.activo === true && x.rol === rol && x.uid !== uid);
+  if (otros.length < max) return true;
+  const nombre = rol === 'admin' ? 'administradores' : 'responsables';
+  return confirm(`Ya hay ${otros.length} ${nombre} activos: ${otros.map((x) => x.nombre).join(', ')}.\n\nEl máximo previsto es ${max}. ¿Quieres continuar de todas formas? (Puedes dar de baja a uno después.)`);
+}
+
 async function cambiarAlta(p) {
   const baja = p.activo;
   if (baja && !confirm(`¿Dar de baja a ${p.nombre}? No podrá entrar ni fichar. Sus registros se conservan.`)) return;
   if (!baja) {
-    const max = MAXIMOS[p.rol];
-    if (max && personas.filter((x) => x.activo && x.rol === p.rol).length >= max) {
-      alert(`Ya hay ${max} ${p.rol === 'admin' ? 'administradores' : 'responsables'} activos.`);
-      return;
-    }
+    if (!superaMaximo(p.rol, p.uid)) return;
   }
   try {
     await setDoc(doc(db, 'usuarios', p.uid), { activo: !baja }, { merge: true });
@@ -539,14 +546,7 @@ $('per-form').addEventListener('submit', async (e) => {
     nombre: $('per-nombre').value.trim(), dni: $('per-dni').value.trim(),
     rol: $('per-rol').value, equipo: $('per-rol').value === 'admin' ? 'todos' : $('per-equipo').value, activo: $('per-activo').checked,
   };
-  const max = MAXIMOS[datos.rol];
-  if (max && datos.activo) {
-    const otros = personas.filter((x) => x.activo && x.rol === datos.rol && x.uid !== editando?.uid).length;
-    if (otros >= max) {
-      msg('per-msg', `Ya hay ${max} ${datos.rol === 'admin' ? 'administradores' : 'responsables'} activos. Cambia o da de baja a uno antes.`, 'error');
-      return;
-    }
-  }
+  if (datos.activo && !superaMaximo(datos.rol, editando?.uid)) return;
   msg('per-msg', 'Guardando…');
   try {
     let uid = editando?.uid;
