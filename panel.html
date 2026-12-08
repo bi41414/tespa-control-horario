@@ -34,6 +34,7 @@
       <button data-tab="tab-informes" class="solo-admin">Informes</button>
       <button data-tab="tab-personas" class="solo-admin">Personas</button>
       <button data-tab="tab-listas" class="solo-admin">Listas</button>
+      <button data-tab="tab-permisos">Permisos</button>
     </nav>
 
     <main>
@@ -126,6 +127,28 @@
           <p id="per-msg" class="msg" role="status"></p>
         </form>
         <div id="per-lista"></div>
+      </div>
+
+      <!-- Permisos: niveles de control -->
+      <div id="tab-permisos" class="tab" hidden>
+        <h2>Niveles de control</h2>
+        <div class="tabla-scroll">
+        <table class="tabla tabla-permisos">
+          <thead><tr><th></th><th>Administrador</th><th>Responsable</th><th>Operario</th></tr></thead>
+          <tbody>
+            <tr><th>Cuántos</th><td>Máximo 2</td><td>Máximo 2 (uno por equipo)</td><td>Sin límite</td></tr>
+            <tr><th>Fichar (Hoy, Cuadrante, Historial)</th><td>Sí</td><td>Sí</td><td>Sí, solo lo suyo</td></tr>
+            <tr><th>Ver horas extra</th><td>Sí, de todos</td><td>Solo las suyas</td><td>No</td></tr>
+            <tr><th>Validar y corregir fichajes</th><td>Sí, los dos equipos</td><td>Sí, solo su equipo</td><td>No</td></tr>
+            <tr><th>Planificar el cuadrante</th><td>Sí, los dos equipos</td><td>Sí, solo su equipo</td><td>No (solo lo ve)</td></tr>
+            <tr><th>Informes, Excel y hojas de nómina</th><td>Sí</td><td>No</td><td>No</td></tr>
+            <tr><th>Dar de alta, editar o dar de baja personas</th><td>Sí</td><td>No</td><td>No</td></tr>
+            <tr><th>Listas de tareas</th><td>Sí</td><td>No</td><td>No</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="nota">Las correcciones nunca borran el fichaje original: quedan registradas con quién las hizo, cuándo y por qué.</p>
+        <div id="per-papeles" class="solo-admin"></div>
       </div>
 
       <!-- Listas (solo administrador) -->

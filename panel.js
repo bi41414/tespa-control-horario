@@ -90,6 +90,7 @@ function refrescarPestana() {
   if (pestana === 'tab-cuadrante') cargarCuadrante();
   if (pestana === 'tab-personas') pintarPersonas();
   if (pestana === 'tab-listas') cargarListas();
+  if (pestana === 'tab-permisos' && esAdmin()) pintarPapeles();
   if (pestana === 'tab-informes' && esAdmin()) prepararInformes();
 }
 
@@ -414,6 +415,20 @@ $('per-form').addEventListener('submit', async (e) => {
     msg('per-msg', textos[err.code] || 'No se pudo guardar.', 'error');
   }
 });
+
+// ---------- Permisos ----------
+function pintarPapeles() {
+  const activos = personas.filter((p) => p.activo);
+  const bloque = (rol, titulo) => {
+    const gente = activos.filter((p) => p.rol === rol);
+    return el('div', { class: 'tarjeta' },
+      el('strong', {}, `${titulo} (${gente.length} de ${MAXIMOS[rol]})`),
+      el('ul', {}, gente.length ? gente.map((p) => el('li', {}, p.nombre, rol === 'responsable' ? ` · ${EQUIPOS[p.equipo] || ''}` : '')) : el('li', {}, 'Nadie todavía')));
+  };
+  $('per-papeles').replaceChildren(el('h2', {}, 'Quién tiene cada papel ahora'),
+    bloque('admin', 'Administradores'), bloque('responsable', 'Responsables'),
+    el('p', { class: 'nota' }, 'Para cambiar el papel de alguien, ve a Personas y pulsa Editar.'));
+}
 
 // ---------- Listas ----------
 let listas = { trabajos: [] };

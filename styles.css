@@ -144,3 +144,7 @@ body.imprimir-nomina { padding: 24px; }
   details > summary { list-style: none; font-size: 1.1rem; margin-top: 24px; }
   .detalle-persona { page-break-before: always; }
 }
+
+.tabla-scroll { overflow-x: auto; }
+.tabla-permisos th[scope], .tabla-permisos tbody th { color: inherit; font-weight: 600; }
+.tabla-permisos td, .tabla-permisos th { vertical-align: top; }
