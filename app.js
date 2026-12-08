@@ -309,7 +309,7 @@ async function cargarCuadrante() {
   }
 }
 // ---------- Cuadrante de toda la empresa ----------
-const EQUIPOS = { obra: 'Obra', produccion: 'Producción' };
+const EQUIPOS = { obra: 'Obra', produccion: 'Producción', todos: 'Todos' };
 let vistaEmpresa = false;
 let diaEmpresa = Math.max(0, [0, 1, 2, 3, 4].findIndex((i) => sumarDias(lunesDe(fechaMadrid()), i) === fechaMadrid()));
 let docsEmpresa = [];

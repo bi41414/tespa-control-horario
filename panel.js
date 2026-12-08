@@ -19,7 +19,7 @@ const db = getFirestore(app);
 const authAltas = getAuth(initializeApp(firebaseConfig, 'altas'));
 
 const $ = (id) => document.getElementById(id);
-const EQUIPOS = { obra: 'Obra', produccion: 'Producción' };
+const EQUIPOS = { obra: 'Obra', produccion: 'Producción', todos: 'Todos' };
 const ROLES = { operario: 'Operario', responsable: 'Responsable', admin: 'Administrador' };
 
 let yo = null;
@@ -491,10 +491,21 @@ function abrirPersona(p = null) {
   $('per-pass').value = '';
   $('per-rol').value = p?.rol || 'operario';
   $('per-equipo').value = p?.equipo || ($('filtro-equipo').value || 'obra');
+  ajustarEquipoSegunPapel();
   $('per-activo').checked = p ? !!p.activo : true;
   msg('per-msg', p ? '' : 'Después de guardar, dale a la persona su correo y esta contraseña. Podrá cambiarla con "He olvidado mi contraseña".');
   $('per-form').scrollIntoView({ behavior: 'smooth' });
 }
+// El administrador controla a todos: su equipo es siempre "todos". El resto, Obra o Producción.
+function ajustarEquipoSegunPapel() {
+  const admin = $('per-rol').value === 'admin';
+  const sel = $('per-equipo');
+  sel.querySelector('option[value="todos"]').hidden = !admin;
+  if (admin) sel.value = 'todos';
+  else if (sel.value === 'todos') sel.value = $('filtro-equipo').value || 'obra';
+  sel.disabled = admin;
+}
+$('per-rol').addEventListener('change', ajustarEquipoSegunPapel);
 $('per-nuevo').addEventListener('click', () => abrirPersona(null));
 $('per-cancelar').addEventListener('click', () => { $('per-form').hidden = true; });
 
@@ -502,7 +513,7 @@ $('per-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const datos = {
     nombre: $('per-nombre').value.trim(), dni: $('per-dni').value.trim(),
-    rol: $('per-rol').value, equipo: $('per-equipo').value, activo: $('per-activo').checked,
+    rol: $('per-rol').value, equipo: $('per-rol').value === 'admin' ? 'todos' : $('per-equipo').value, activo: $('per-activo').checked,
   };
   const max = MAXIMOS[datos.rol];
   if (max && datos.activo) {
