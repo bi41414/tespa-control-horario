@@ -498,14 +498,15 @@ function abrirPersona(p = null) {
 }
 // El administrador controla a todos: su equipo es siempre "todos". El resto, Obra o Producción.
 function ajustarEquipoSegunPapel() {
-  const admin = $('per-rol').value === 'admin';
   const sel = $('per-equipo');
-  sel.querySelector('option[value="todos"]').hidden = !admin;
-  if (admin) sel.value = 'todos';
+  if ($('per-rol').value === 'admin') sel.value = 'todos';
   else if (sel.value === 'todos') sel.value = $('filtro-equipo').value || 'obra';
-  sel.disabled = admin;
 }
 $('per-rol').addEventListener('change', ajustarEquipoSegunPapel);
+$('per-equipo').addEventListener('change', () => {
+  if ($('per-equipo').value === 'todos') $('per-rol').value = 'admin';
+  else if ($('per-rol').value === 'admin') $('per-rol').value = 'responsable';
+});
 $('per-nuevo').addEventListener('click', () => abrirPersona(null));
 $('per-cancelar').addEventListener('click', () => { $('per-form').hidden = true; });
 
