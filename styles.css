@@ -163,3 +163,7 @@ body.imprimir-nomina { padding: 24px; }
 .acciones-persona { white-space: nowrap; }
 .acciones-persona .btn-enlace { margin-right: 10px; }
 .btn-enlace.peligro { color: #C0392B; }
+
+.campo-pass { position: relative; display: block; margin-top: 4px; }
+.campo-pass input { width: 100%; box-sizing: border-box; padding-right: 80px; }
+.ver-pass { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--azul-osc); font-weight: 600; font-size: .9rem; padding: 8px; cursor: pointer; }

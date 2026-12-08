@@ -22,7 +22,10 @@
         <input type="email" id="login-email" autocomplete="username" required>
       </label>
       <label>Contraseña
-        <input type="password" id="login-pass" autocomplete="current-password" required>
+        <span class="campo-pass">
+          <input type="password" id="login-pass" autocomplete="current-password" required>
+          <button type="button" id="ver-pass" class="ver-pass" aria-label="Mostrar contraseña">Ver</button>
+        </span>
       </label>
       <button type="submit" class="btn btn-principal">Entrar</button>
       <button type="button" id="btn-olvido" class="btn-enlace">He olvidado mi contraseña</button>

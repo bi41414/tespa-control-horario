@@ -420,3 +420,12 @@ setInterval(() => { $('hoy-reloj').textContent = new Intl.DateTimeFormat('es-ES'
 document.addEventListener('visibilitychange', () => { if (!document.hidden && usuario) cargarHoy(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// Mostrar u ocultar la contraseña al escribirla
+$('ver-pass').addEventListener('click', () => {
+  const i = $('login-pass');
+  const ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password';
+  $('ver-pass').textContent = ver ? 'Ocultar' : 'Ver';
+  $('ver-pass').setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
+});
