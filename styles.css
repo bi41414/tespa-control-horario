@@ -95,8 +95,8 @@ select, textarea { font: inherit; padding: 10px; border: 1px solid #CCD3D6; bord
 .chip-rojo { background: #FBE6E6; color: var(--rojo); }
 .chip-gris { background: var(--gris-claro); color: var(--gris); }
 .rejilla4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.rejilla4 .celda { background: var(--gris-claro); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; }
-.rejilla4 small { color: var(--gris); font-size: .75rem; }
+.rejilla4 .celda, .rejilla2 .celda { background: var(--gris-claro); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; }
+.rejilla4 small, .rejilla2 small { color: var(--gris); font-size: .75rem; }
 .corregido { color: var(--ambar); font-size: .75rem; font-weight: 400; }
 .geo { text-decoration: none; }
 .horas { margin: 8px 0 0; }
@@ -176,3 +176,7 @@ body.con-capa { overflow: hidden; }
   body.con-capa .capa-nomina { position: static; overflow: visible; padding: 0; }
 }
 .barra-capa .btn { width: auto; margin: 0; }
+
+.rejilla2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.horas .aviso { color: #B26A00; font-weight: 600; }
+.horas .bien { color: #2E7D32; }

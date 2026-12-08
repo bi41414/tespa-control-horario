@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({ projectId: 'demo-tespa', firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8085 } });
+const ayer = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() - 24 * 3600000));
 const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 await env.withSecurityRulesDisabled(async (c) => {
   const db = c.firestore();
@@ -13,6 +14,10 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(db, 'usuarios/respObra'), { rol: 'responsable', equipo: 'obra', activo: true, nombre: 'RO' });
   await setDoc(doc(db, 'usuarios/op1'), { rol: 'operario', equipo: 'obra', activo: true, nombre: 'O1' });
   await setDoc(doc(db, 'usuarios/op2'), { rol: 'operario', equipo: 'produccion', activo: true, nombre: 'O2' });
+  await setDoc(doc(db, 'usuarios/noche'), { rol: 'operario', equipo: 'obra', activo: true, nombre: 'N' });
+  await setDoc(doc(db, 'usuarios/olvido'), { rol: 'operario', equipo: 'obra', activo: true, nombre: 'Ol' });
+  await setDoc(doc(db, `usuarios/noche/fichajes/${ayer}_entrada`), { tipo: 'entrada', fecha: ayer, ts: Timestamp.fromDate(new Date(Date.now() - 8 * 3600000)) });
+  await setDoc(doc(db, `usuarios/olvido/fichajes/${ayer}_entrada`), { tipo: 'entrada', fecha: ayer, ts: Timestamp.fromDate(new Date(Date.now() - 17 * 3600000)) });
   await setDoc(doc(db, 'usuarios/baja'), { rol: 'operario', equipo: 'obra', activo: false, nombre: 'B' });
 });
 const db = (u) => env.authenticatedContext(u).firestore();
@@ -25,17 +30,20 @@ await t('operario: salida sin entrada se rechaza', assertFails(fich('op1', 'sali
 await t('operario: entrada', assertSucceeds(fich('op1', 'entrada')));
 await t('operario: segunda entrada se rechaza', assertFails(fich('op1', 'entrada')));
 await t('operario: ID distinto se rechaza', assertFails(fich('op1', 'entrada', hoy, 'otro')));
-await t('operario: fecha de ayer se rechaza', assertFails(fich('op1', 'inicio_comida', '2026-01-01')));
+await t('operario: entrada con fecha de ayer se rechaza', assertFails(fich('op1', 'entrada', ayer)));
+await t('operario: fecha antigua se rechaza', assertFails(fich('op1', 'salida', '2026-01-01')));
+await t('operario: tipo comida ya no existe', assertFails(fich('op1', 'inicio_comida')));
 await t('operario: fichar por otro se rechaza', assertFails(setDoc(doc(db('op1'), `usuarios/op2/fichajes/${hoy}_entrada`), f('entrada'))));
 await t('operario de baja no ficha', assertFails(fich('baja', 'entrada')));
-await t('operario: inicio comida', assertSucceeds(fich('op1', 'inicio_comida')));
-await t('operario: salida sin fin de comida se rechaza', assertFails(fich('op1', 'salida')));
-await t('operario: fin comida', assertSucceeds(fich('op1', 'fin_comida')));
 await t('operario: salida', assertSucceeds(fich('op1', 'salida')));
+await t('operario: segunda salida se rechaza', assertFails(fich('op1', 'salida')));
 await t('operario: no puede modificar', assertFails(updateDoc(doc(db('op1'), `usuarios/op1/fichajes/${hoy}_entrada`), { tipo: 'salida' })));
 await t('operario: no puede borrar', assertFails(deleteDoc(doc(db('op1'), `usuarios/op1/fichajes/${hoy}_entrada`))));
 await t('operario: hora del móvil en ts se rechaza', assertFails(setDoc(doc(db('op2'), `usuarios/op2/fichajes/${hoy}_entrada`), { ...f('entrada'), ts: Timestamp.fromDate(new Date(2020, 1, 1)) })));
-await t('op2: entrada y salida sin comida', assertSucceeds(fich('op2', 'entrada').then(() => fich('op2', 'salida'))));
+await t('op2: entrada y salida', assertSucceeds(fich('op2', 'entrada').then(() => fich('op2', 'salida'))));
+await t('noche: salida de la jornada de ayer a las 8 h', assertSucceeds(fich('noche', 'salida', ayer)));
+await t('noche: salida pasadas 16 h se rechaza', assertFails(fich('olvido', 'salida', ayer)));
+await t('olvido: puede fichar la entrada de hoy', assertSucceeds(fich('olvido', 'entrada')));
 await t('operario lee lo suyo', assertSucceeds(getDocs(query(collection(db('op1'), 'usuarios/op1/fichajes'), where('fecha', '>=', hoy)))));
 await t('operario no lee a otro', assertFails(getDocs(collection(db('op1'), 'usuarios/op2/fichajes'))));
 await t('operario no lista usuarios', assertFails(getDocs(collection(db('op1'), 'usuarios'))));

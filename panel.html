@@ -172,8 +172,6 @@
         <label>Fichaje
           <select id="dlg-tipo">
             <option value="entrada">Entrada</option>
-            <option value="inicio_comida">Inicio comida</option>
-            <option value="fin_comida">Fin comida</option>
             <option value="salida">Salida</option>
           </select>
         </label>
@@ -184,6 +182,7 @@
           </select>
         </label>
         <label id="dlg-hora-label">Hora <input id="dlg-hora" type="time"></label>
+        <p class="nota">Si la salida es anterior a la entrada, se entiende que fue al día siguiente (turno de noche).</p>
       </div>
       <div id="dlg-ausencia">
         <label>Motivo <select id="dlg-motivo-aus"></select></label>

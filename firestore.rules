@@ -1,5 +1,7 @@
 rules_version = '2';
 // Reglas de seguridad de TESPA Control horario.
+// - Solo se ficha entrada y salida. La jornada pertenece al día de la entrada; la salida puede ser
+//   del día siguiente (turnos de noche), como mucho 16 h después de la entrada.
 // - Nadie puede borrar ni modificar un fichaje (registro de jornada inalterable).
 // - La hora del fichaje la pone el servidor (ts == request.time).
 // - Cada operario solo ve lo suyo; cada responsable ve su equipo (obra o produccion); el administrador ve todo.
@@ -24,12 +26,16 @@ service cloud.firestore {
       return p.size() == 3
         && (coincide(p, request.time + duration.value(1, 'h')) || coincide(p, request.time + duration.value(2, 'h')));
     }
-    // Orden: entrada > inicio comida > fin comida > salida (la comida se puede saltar).
+    function esAyerEnMadrid(fecha) {
+      let p = fecha.split('-');
+      return p.size() == 3
+        && (coincide(p, request.time - duration.value(23, 'h')) || coincide(p, request.time - duration.value(22, 'h')));
+    }
+    // Entrada: hoy. Salida: de la jornada de hoy o de ayer, con su entrada hecha y menos de 16 h después.
     function ordenValido(uid, f, tipo) {
-      return tipo == 'entrada'
-        || (tipo == 'inicio_comida' && hecho(uid, f, 'entrada') && !hecho(uid, f, 'salida'))
-        || (tipo == 'fin_comida' && hecho(uid, f, 'inicio_comida') && !hecho(uid, f, 'salida'))
-        || (tipo == 'salida' && hecho(uid, f, 'entrada') && (!hecho(uid, f, 'inicio_comida') || hecho(uid, f, 'fin_comida')));
+      return (tipo == 'entrada' && esHoyEnMadrid(f))
+        || (tipo == 'salida' && (esHoyEnMadrid(f) || esAyerEnMadrid(f)) && hecho(uid, f, 'entrada')
+            && request.time < get(/databases/$(db)/documents/usuarios/$(uid)/fichajes/$(f + '_entrada')).data.ts + duration.value(16, 'h'));
     }
 
     match /usuarios/{uid} {
@@ -44,12 +50,11 @@ service cloud.firestore {
         // Un fichaje de cada tipo por día: el ID es "<fecha>_<tipo>" y no se puede sobrescribir.
         allow create: if request.auth.uid == uid && activo()
           && request.resource.data.keys().hasOnly(['tipo', 'ts', 'tsDispositivo', 'fecha', 'geo', 'geoError', 'origen'])
-          && request.resource.data.tipo in ['entrada', 'inicio_comida', 'fin_comida', 'salida']
+          && request.resource.data.tipo in ['entrada', 'salida']
           && request.resource.data.ts == request.time
           && request.resource.data.origen == 'app'
           && request.resource.data.fecha is string
           && fid == request.resource.data.fecha + '_' + request.resource.data.tipo
-          && esHoyEnMadrid(request.resource.data.fecha)
           && ordenValido(uid, request.resource.data.fecha, request.resource.data.tipo);
         allow update, delete: if false;
       }
@@ -61,7 +66,7 @@ service cloud.firestore {
           && request.resource.data.autor == request.auth.uid
           && request.resource.data.creado == request.time
           && request.resource.data.accion in ['fijar', 'anular']
-          && request.resource.data.tipo in ['entrada', 'inicio_comida', 'fin_comida', 'salida']
+          && request.resource.data.tipo in ['entrada', 'salida']
           && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 3
           && (request.resource.data.accion == 'anular' || request.resource.data.hora is timestamp);
         allow update, delete: if false;

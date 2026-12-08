@@ -9,7 +9,7 @@ import { firebaseConfig } from './firebase-config.js';
 import {
   TIPOS, MOTIVOS_AUSENCIA, fechaMadrid, horaMadrid, sumarDias, lunesDe, nombreDia,
   calcularDia, formatoHoras, aplicarCorrecciones, fechaHoraMadrid,
-  resumenDia, resumenMes, rangoMes,
+  resumenDia, resumenMes, rangoMes, diferenciaJornada, JORNADA, HORAS_SEMANA,
 } from './calculos.js';
 
 const app = initializeApp(firebaseConfig);
@@ -106,8 +106,7 @@ async function datosDia(p, fecha) {
   const correcciones = cs.docs.map((d) => ({ ...d.data(), hora: d.data().hora?.toDate(), creado: d.data().creado?.toDate() || new Date() }));
   const efectivos = aplicarCorrecciones(fichajes, correcciones);
   const jornada = js.exists() ? js.data() : null;
-  const esHoy = fecha === fechaMadrid();
-  const calc = calcularDia(efectivos, esHoy ? new Date() : null);
+  const calc = calcularDia(efectivos, new Date());
   return { p, fecha, fichajes, correcciones, efectivos, jornada, calc };
 }
 
@@ -131,21 +130,35 @@ async function cargarValidacion() {
   lista.replaceChildren(...datosVal.map((d) => tarjetaValidacion(d, findeSemana)));
 }
 
+// Hora de un fichaje; si es del día siguiente a la jornada (turno de noche), se indica.
+function horaDe(ts, fecha) {
+  return horaMadrid(ts) + (fechaMadrid(ts) !== fecha ? ' (día sig.)' : '');
+}
+// Texto de comparación con las 9 h de la jornada.
+function textoNueve(trabajoMs) {
+  const dif = diferenciaJornada(trabajoMs);
+  if (Math.abs(dif) <= JORNADA.margenMin * 60000) return `✓ cumple las ${JORNADA.horasDia} h`;
+  return dif < 0 ? `faltan ${formatoHoras(-dif)} para las ${JORNADA.horasDia} h` : `${formatoHoras(dif)} más de las ${JORNADA.horasDia} h`;
+}
+const faltanHoras = (d) => d.calc.entrada && d.calc.salida && diferenciaJornada(d.calc.trabajoMs) < -JORNADA.margenMin * 60000;
+
 function chipEstado(d, findeSemana) {
   if (d.jornada?.estado === 'ausencia') return el('span', { class: 'chip chip-gris' }, d.jornada.motivo);
   if (d.jornada?.estado === 'validada') return el('span', { class: 'chip chip-verde' }, 'Validada');
   if (d.calc.incidencias.length) return el('span', { class: 'chip chip-rojo' }, 'Incidencia');
+  if (d.calc.enCurso) return el('span', { class: 'chip chip-gris' }, 'Trabajando');
+  if (faltanHoras(d)) return el('span', { class: 'chip chip-ambar' }, `Faltan ${formatoHoras(-diferenciaJornada(d.calc.trabajoMs))}`);
   if (!d.efectivos.length) return el('span', { class: 'chip chip-gris' }, findeSemana ? 'Sin fichajes' : 'Sin fichar');
   return el('span', { class: 'chip chip-ambar' }, 'Pendiente');
 }
 
 function tarjetaValidacion(d, findeSemana) {
-  const filas = ['entrada', 'inicio_comida', 'fin_comida', 'salida'].map((tipo) => {
+  const filas = ['entrada', 'salida'].map((tipo) => {
     const f = d.efectivos.find((x) => x.tipo === tipo);
     const geo = f?.geo ? el('a', { href: `https://maps.google.com/?q=${f.geo.lat},${f.geo.lng}`, target: '_blank', rel: 'noopener', class: 'geo' }, '📍') : null;
     return el('div', { class: 'celda' },
       el('small', {}, TIPOS[tipo]),
-      el('strong', {}, f ? horaMadrid(f.ts) : '—', f?.corregido ? el('span', { class: 'corregido', title: f.motivo }, ' (corregido)') : null, ' ', geo));
+      el('strong', {}, f ? horaDe(f.ts, d.fecha) : '—', f?.corregido ? el('span', { class: 'corregido', title: f.motivo }, ' (corregido)') : null, ' ', geo));
   });
   const inc = d.calc.incidencias.length
     ? el('p', { class: 'msg error' }, d.calc.incidencias.join(' · '))
@@ -155,11 +168,12 @@ function tarjetaValidacion(d, findeSemana) {
   const historial = d.correcciones.length ? el('details', {},
     el('summary', {}, `${d.correcciones.length} corrección(es)`),
     el('ul', { class: 'lista' }, d.correcciones.sort((a, b) => a.creado - b.creado).map((c) =>
-      el('li', {}, `${TIPOS[c.tipo]}: ${c.accion === 'anular' ? 'anulado' : horaMadrid(c.hora)} · ${c.motivo} · ${c.autorNombre || ''}`)))) : null;
+      el('li', {}, `${TIPOS[c.tipo] || c.tipo}: ${c.accion === 'anular' ? 'anulado' : horaDe(c.hora, d.fecha)} · ${c.motivo} · ${c.autorNombre || ''}`)))) : null;
   return el('div', { class: 'tarjeta tarjeta-val' },
     el('div', { class: 'tarjeta-cab' }, el('strong', {}, d.p.nombre), chipEstado(d, findeSemana)),
-    el('div', { class: 'rejilla4' }, filas),
-    el('p', { class: 'horas' }, 'Horas: ', el('strong', {}, formatoHoras(d.calc.trabajoMs)), d.calc.comidaMs ? ` · comida ${formatoHoras(d.calc.comidaMs)}` : ''),
+    el('div', { class: 'rejilla2' }, filas),
+    el('p', { class: 'horas' }, 'Horas: ', el('strong', {}, formatoHoras(d.calc.trabajoMs)),
+      d.calc.entrada && d.calc.salida ? el('span', { class: faltanHoras(d) ? 'aviso' : 'bien' }, ' · ' + textoNueve(d.calc.trabajoMs)) : d.calc.enCurso ? ' · en curso' : ''),
     inc, validado, historial,
     el('div', { class: 'acciones' },
       el('button', { class: 'btn btn-principal btn-peq', onclick: () => validar(d) }, d.jornada?.estado === 'validada' ? 'Revalidar' : 'Validar'),
@@ -170,7 +184,7 @@ function tarjetaValidacion(d, findeSemana) {
 async function guardarJornada(d, extra) {
   await setDoc(doc(db, 'usuarios', d.p.uid, 'jornadas', d.fecha), {
     uid: d.p.uid, fecha: d.fecha, equipo: d.p.equipo,
-    horasMs: d.calc.trabajoMs, comidaMs: d.calc.comidaMs,
+    horasMs: d.calc.trabajoMs,
     validadoPor: yo.uid, validadoPorNombre: yo.nombre, validadoEn: serverTimestamp(),
     motivo: null, nota: null,
     ...extra,
@@ -184,7 +198,7 @@ async function validar(d) {
 }
 
 $('val-todos').addEventListener('click', async () => {
-  const ok = datosVal.filter((d) => !d.jornada && d.efectivos.length && !d.calc.incidencias.length);
+  const ok = datosVal.filter((d) => !d.jornada && d.efectivos.length && !d.calc.incidencias.length && !d.calc.enCurso);
   if (!ok.length) return alert('No hay días pendientes sin incidencias.');
   if (!confirm(`Validar ${ok.length} día(s) sin incidencias?`)) return;
   await Promise.all(ok.map((d) => guardarJornada(d, { estado: 'validada' }).catch(console.error)));
@@ -201,16 +215,16 @@ function abrirCorreccion(d) {
   $('dlg-titulo').textContent = `Corregir · ${d.p.nombre} · ${nombreDia(d.fecha, { day: 'numeric', month: 'short' })}`;
   $('dlg-correccion').hidden = false; $('dlg-ausencia').hidden = true;
   $('dlg-accion').value = 'fijar'; $('dlg-hora-label').hidden = false;
-  const falta = ['entrada', 'inicio_comida', 'fin_comida', 'salida'].find((t) => !d.efectivos.some((f) => f.tipo === t)) || 'entrada';
+  const falta = ['entrada', 'salida'].find((t) => !d.efectivos.some((f) => f.tipo === t)) || 'entrada';
   $('dlg-tipo').value = falta;
-  $('dlg-hora').value = { entrada: '09:00', inicio_comida: '14:00', fin_comida: '15:00', salida: '18:00' }[falta];
+  $('dlg-hora').value = '';
   $('dlg-motivo').value = '';
   dlgAccion = async () => {
     const accion = $('dlg-accion').value;
     if (accion === 'fijar' && !$('dlg-hora').value) throw new Error('Falta la hora');
     await addDoc(collection(db, 'usuarios', d.p.uid, 'correcciones'), {
       fecha: d.fecha, tipo: $('dlg-tipo').value, accion,
-      hora: accion === 'fijar' ? fechaHoraMadrid(d.fecha, $('dlg-hora').value) : null,
+      hora: accion === 'fijar' ? horaCorregida(d, $('dlg-tipo').value, $('dlg-hora').value) : null,
       motivo: $('dlg-motivo').value.trim(),
       autor: yo.uid, autorNombre: yo.nombre, creado: serverTimestamp(),
     });
@@ -218,6 +232,14 @@ function abrirCorreccion(d) {
     await guardarJornada(nuevo, { estado: 'corregida', nota: 'Corregido: ' + $('dlg-motivo').value.trim() });
   };
   dlg.showModal();
+}
+
+// La salida corregida es del día siguiente si queda antes (o igual) que la entrada: turno de noche.
+function horaCorregida(d, tipo, hhmm) {
+  const hora = fechaHoraMadrid(d.fecha, hhmm);
+  const entrada = d.efectivos.find((f) => f.tipo === 'entrada')?.ts;
+  if (tipo === 'salida' && entrada && hora <= entrada) return fechaHoraMadrid(sumarDias(d.fecha, 1), hhmm);
+  return hora;
 }
 
 function abrirAusencia(d) {
@@ -666,11 +688,11 @@ const nombreMes = (mes) => new Intl.DateTimeFormat('es-ES', { month: 'long', yea
 function pintarInforme(mes) {
   const titulo = el('h2', { class: 'titulo-informe' }, `Informe de ${nombreMes(mes)}`);
   const resumen = el('table', { class: 'tabla' },
-    el('thead', {}, el('tr', {}, ['Persona', 'Equipo', 'Días', 'Horas', 'Extra', 'Retrasos', 'Ausencias', 'Sin fichar', 'Sin validar'].map((t) => el('th', {}, t)))),
+    el('thead', {}, el('tr', {}, ['Persona', 'Equipo', 'Días', 'Horas', 'Extra', `Días con menos de ${JORNADA.horasDia} h`, 'Ausencias', 'Sin fichar', 'Sin validar'].map((t) => el('th', {}, t)))),
     el('tbody', {}, informe.map(({ p, r }) => el('tr', {},
       el('td', {}, p.nombre), el('td', {}, EQUIPOS[p.equipo] || ''), el('td', {}, r.diasTrabajados),
       el('td', {}, h(r.trabajoMs)), el('td', { class: r.extraMs ? 'destacado' : '' }, h(r.extraMs)),
-      el('td', {}, r.retrasos ? `${r.retrasos} (${r.retrasoMin} min)` : '0'),
+      el('td', { class: r.incompletos ? 'incidencia' : '' }, r.incompletos ? `${r.incompletos} (faltan ${h(r.faltaMs)})` : '0'),
       el('td', {}, Object.entries(r.ausencias).map(([k, v]) => `${k}: ${v}`).join(', ') || '0'),
       el('td', { class: r.sinFichar ? 'incidencia' : '' }, r.sinFichar),
       el('td', {}, r.sinValidar)))));
@@ -684,16 +706,16 @@ function pintarInforme(mes) {
         el('td', {}, h(w.trabajoMs)), el('td', {}, `${w.referenciaH} h`), el('td', { class: w.extraMs ? 'destacado' : '' }, h(w.extraMs)))))),
     el('h3', {}, 'Día a día'),
     el('table', { class: 'tabla tabla-dias' },
-      el('thead', {}, el('tr', {}, ['Día', 'Entrada', 'Salida', 'Comida', 'Horas', 'Observaciones'].map((t) => el('th', {}, t)))),
+      el('thead', {}, el('tr', {}, ['Día', 'Entrada', 'Salida', 'Horas', `Dif. ${JORNADA.horasDia} h`, 'Observaciones'].map((t) => el('th', {}, t)))),
       el('tbody', {}, r.dias.map((d) => el('tr', { class: d.sinFichar || d.incidencias.length ? 'incidencia' : '' },
         el('td', {}, nombreDia(d.fecha, { weekday: 'short', day: 'numeric' })),
         el('td', {}, d.entrada ? horaMadrid(d.entrada) : '—'),
-        el('td', {}, d.salida ? horaMadrid(d.salida) : '—'),
-        el('td', {}, d.comidaMs ? h(d.comidaMs) : '—'),
+        el('td', {}, d.salida ? horaDe(d.salida, d.fecha) : '—'),
         el('td', {}, d.trabajoMs ? h(d.trabajoMs) : '—'),
+        el('td', { class: d.faltaMs ? 'incidencia' : '' }, d.diferenciaMs === null ? '—' : (d.diferenciaMs >= 0 ? '+' : '') + h(d.diferenciaMs)),
         el('td', {}, observaciones(d))))))));
   $('inf-salida').replaceChildren(titulo, resumen,
-    el('p', { class: 'nota' }, 'Horas extra: lo que pasa de 40 h en la semana (lunes a domingo). Cada día de vacaciones, festivo, baja o permiso resta 8 h a esas 40. Cada semana cuenta en el mes en que cae su lunes. Retraso: entrada después de las 9:05.'),
+    el('p', { class: 'nota' }, `Jornada: ${JORNADA.horasDia} h de la entrada a la salida (la comida va incluida). Horas extra: lo que pasa de ${HORAS_SEMANA} h en la semana (lunes a domingo); cada día de vacaciones, festivo, baja o permiso resta ${JORNADA.horasDia} h. Cada semana cuenta en el mes en que cae su lunes. Las jornadas que pasan de medianoche cuentan en el día de la entrada.`),
     ...detalles);
 }
 
@@ -701,8 +723,7 @@ function observaciones(d) {
   const o = [];
   if (d.ausencia) o.push(d.ausencia);
   if (d.sinFichar) o.push('No fichó');
-  if (d.retrasoMin) o.push(`Retraso ${d.retrasoMin} min`);
-  if (d.anticipadaMin) o.push(`Salida ${d.anticipadaMin} min antes`);
+  if (d.faltaMs) o.push(`Faltan ${formatoHoras(d.faltaMs)} para las ${JORNADA.horasDia} h`);
   if (d.incidencias.length) o.push(d.incidencias.join(', '));
   if (d.corregido) o.push('Corregido');
   if (d.estado === 'pendiente') o.push('Sin validar');
@@ -712,11 +733,11 @@ function observaciones(d) {
 // Excel: CSV con separador ";" y BOM, que Excel en español abre directamente.
 $('inf-excel').addEventListener('click', () => {
   const mes = $('inf-mes').value;
-  const filas = [['Persona', 'DNI', 'Equipo', 'Fecha', 'Entrada', 'Salida', 'Comida (h)', 'Horas (h)', 'Retraso (min)', 'Salida anticipada (min)', 'Ausencia', 'Estado', 'Observaciones']];
+  const filas = [['Persona', 'DNI', 'Equipo', 'Fecha', 'Entrada', 'Salida', 'Horas (h)', `Diferencia con ${JORNADA.horasDia} h`, 'Ausencia', 'Estado', 'Observaciones']];
   for (const { p, r } of informe) {
     for (const d of r.dias) {
-      filas.push([p.nombre, p.dni || '', EQUIPOS[p.equipo] || '', d.fecha, d.entrada ? horaMadrid(d.entrada) : '', d.salida ? horaMadrid(d.salida) : '',
-        hDec(d.comidaMs), hDec(d.trabajoMs), d.retrasoMin, d.anticipadaMin, d.ausencia || '', d.estado || '', observaciones(d)]);
+      filas.push([p.nombre, p.dni || '', EQUIPOS[p.equipo] || '', d.fecha, d.entrada ? horaMadrid(d.entrada) : '', d.salida ? horaDe(d.salida, d.fecha) : '',
+        hDec(d.trabajoMs), d.diferenciaMs === null ? '' : hDec(d.diferenciaMs), d.ausencia || '', d.estado || '', observaciones(d)]);
     }
   }
   filas.push([]);

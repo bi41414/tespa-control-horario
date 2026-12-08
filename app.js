@@ -8,7 +8,7 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 import {
   TIPOS, fechaMadrid, horaMadrid, sumarDias, lunesDe, nombreDia,
-  siguienteAccion, calcularDia, horasExtra, formatoHoras, aplicarCorrecciones,
+  siguienteAccion, calcularDia, horasExtra, formatoHoras, aplicarCorrecciones, jornadaActual, JORNADA,
 } from './calculos.js';
 
 const app = initializeApp(firebaseConfig);
@@ -18,6 +18,7 @@ const db = getFirestore(app);
 const $ = (id) => document.getElementById(id);
 let usuario = null;      // datos de usuarios/{uid}
 let fichajesHoy = [];
+let jornadaEnCurso = null; // fecha de la jornada abierta (hoy, o ayer si es un turno de noche)
 let semanaCuadrante = lunesDe(fechaMadrid());
 let ocupado = false;
 
@@ -129,21 +130,23 @@ async function cuadranteDe(lunes) {
 async function cargarHoy() {
   const hoy = fechaMadrid();
   const lunes = lunesDe(hoy);
-  const { crudos, efectivos: porDia } = await efectivosDesde(lunes, hoy);
-  fichajesHoy = crudos[hoy] || [];          // para saber qué se puede fichar
-  const efectivosHoy = porDia[hoy] || [];   // para horas y lista (con correcciones)
-
   const ahora = new Date();
+  // Se lee desde el día anterior al lunes por si hay un turno de noche abierto.
+  const { crudos, efectivos: porDia } = await efectivosDesde(sumarDias(lunes, -1), hoy);
+  jornadaEnCurso = jornadaActual(crudos, hoy, ahora);
+  fichajesHoy = crudos[jornadaEnCurso] || [];          // para saber qué se puede fichar
+  const efectivosHoy = porDia[jornadaEnCurso] || [];   // para horas y lista (con correcciones)
+
   let semanaMs = 0;
   for (const [fecha, lista] of Object.entries(porDia)) {
-    semanaMs += calcularDia(lista, fecha === hoy ? ahora : null).trabajoMs;
+    if (fecha >= lunes) semanaMs += calcularDia(lista, ahora).trabajoMs;
   }
   const hoyMs = calcularDia(efectivosHoy, ahora).trabajoMs;
   $('horas-hoy').textContent = formatoHoras(hoyMs);
   $('horas-semana').textContent = formatoHoras(semanaMs);
   $('horas-extra').textContent = formatoHoras(horasExtra(semanaMs));
 
-  $('hoy-fecha').textContent = nombreDia(hoy);
+  $('hoy-fecha').textContent = jornadaEnCurso === hoy ? nombreDia(hoy) : `Jornada iniciada el ${nombreDia(jornadaEnCurso)}`;
   pintarBotones();
   pintarListaHoy(efectivosHoy);
 
@@ -158,19 +161,11 @@ function pintarBotones() {
   $('hoy-estado').textContent = acc.estado;
   const b = $('btn-fichar');
   b.hidden = !acc.principal;
-  $('btn-secundario').hidden = true;
   if (!acc.principal) return;
   b.textContent = 'Fichar ' + TIPOS[acc.principal].toLowerCase();
   b.dataset.tipo = acc.principal;
-  b.className = 'btn btn-fichar' + (acc.principal === 'salida' ? ' salida' : acc.principal.includes('comida') ? ' comida' : '');
+  b.className = 'btn btn-fichar' + (acc.principal === 'salida' ? ' salida' : '');
   b.disabled = ocupado;
-  const s = $('btn-secundario');
-  s.hidden = !acc.secundario;
-  if (acc.secundario) {
-    s.textContent = 'Fichar ' + TIPOS[acc.secundario].toLowerCase() + ' sin comida';
-    s.dataset.tipo = acc.secundario;
-    s.disabled = ocupado;
-  }
 }
 
 function pintarListaHoy(lista) {
@@ -178,7 +173,7 @@ function pintarListaHoy(lista) {
   ul.replaceChildren();
   if (!lista.length) {
     const li = document.createElement('li');
-    li.textContent = 'Todavía no has fichado hoy.';
+    li.textContent = 'Todavía no has fichado en esta jornada.';
     ul.append(li);
     return;
   }
@@ -242,8 +237,9 @@ async function fichar(tipo) {
   msg('fichar-msg', 'Guardando…');
   try {
     const ahora = new Date();
-    const fecha = fechaMadrid(ahora);
-    // ID fijo "<fecha>_<tipo>": la base de datos rechaza un segundo fichaje del mismo tipo el mismo día.
+    // La salida va a la jornada abierta (puede ser la de ayer en un turno de noche); la entrada, a hoy.
+    const fecha = tipo === 'salida' && jornadaEnCurso ? jornadaEnCurso : fechaMadrid(ahora);
+    // ID fijo "<fecha>_<tipo>": la base de datos rechaza un segundo fichaje del mismo tipo en la misma jornada.
     await Promise.race([
       setDoc(doc(db, 'usuarios', usuario.uid, 'fichajes', `${fecha}_${tipo}`), {
         tipo,
@@ -263,7 +259,7 @@ async function fichar(tipo) {
   } catch (err) {
     console.error(err);
     msg('fichar-msg', err?.code === 'permission-denied'
-      ? `No se puede fichar: ${TIPOS[tipo].toLowerCase()} ya registrada hoy o fuera de orden.`
+      ? `No se puede fichar: ${TIPOS[tipo].toLowerCase()} ya registrada en esta jornada, fuera de orden o más de ${JORNADA.maxHoras} h después de la entrada. Avisa a tu responsable.`
       : 'No se pudo guardar el fichaje. Inténtalo de nuevo.', 'error');
   } finally {
     ocupado = false;
@@ -282,9 +278,6 @@ $('btn-probar-gps').addEventListener('click', async () => {
 });
 
 $('btn-fichar').addEventListener('click', (e) => fichar(e.currentTarget.dataset.tipo));
-$('btn-secundario').addEventListener('click', (e) => {
-  if (confirm('¿Seguro que quieres fichar la salida sin haber fichado la comida?')) fichar(e.currentTarget.dataset.tipo);
-});
 
 // ---------- Cuadrante ----------
 async function cargarCuadrante() {
@@ -383,27 +376,26 @@ async function cargarHistorial() {
   const hoy = fechaMadrid();
   const desde = sumarDias(hoy, -30);
   const cuerpo = $('historial-cuerpo');
-  cuerpo.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
+  cuerpo.innerHTML = '<tr><td colspan="4">Cargando…</td></tr>';
   try {
     const { efectivos: porDia } = await efectivosDesde(desde, hoy);
     cuerpo.replaceChildren();
     for (const fecha of Object.keys(porDia).sort().reverse()) {
-      const r = calcularDia(porDia[fecha], fecha === hoy ? new Date() : null);
+      const r = calcularDia(porDia[fecha], new Date());
       const tr = document.createElement('tr');
       const celdas = [
         nombreDia(fecha, { weekday: 'short', day: 'numeric', month: 'short' }),
         r.entrada ? horaMadrid(r.entrada) : '—',
         r.salida ? horaMadrid(r.salida) : '—',
-        r.comidaMs ? formatoHoras(r.comidaMs) : '—',
         formatoHoras(r.trabajoMs),
       ];
       for (const c of celdas) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
       if (r.incidencias.length) { tr.className = 'incidencia'; tr.title = r.incidencias.join(', '); }
       cuerpo.append(tr);
     }
-    if (!cuerpo.children.length) cuerpo.innerHTML = '<tr><td colspan="5">Sin fichajes en este periodo.</td></tr>';
+    if (!cuerpo.children.length) cuerpo.innerHTML = '<tr><td colspan="4">Sin fichajes en este periodo.</td></tr>';
   } catch {
-    cuerpo.innerHTML = '<tr><td colspan="5">No se pudo cargar el historial.</td></tr>';
+    cuerpo.innerHTML = '<tr><td colspan="4">No se pudo cargar el historial.</td></tr>';
   }
 }
 

@@ -1,6 +1,6 @@
 # TESPA · Control horario: puesta en marcha
 
-App web que cada operario instala en su móvil. Ficha entrada, inicio y fin de comida y salida, con la hora del servidor y la ubicación GPS. Muestra las horas del día, de la semana, las horas extra (más de 40 h semanales), el cuadrante y el historial de 31 días.
+App web que cada operario instala en su móvil. Ficha solo entrada y salida (la jornada puede pasar de medianoche), con la hora del servidor y la ubicación GPS. Jornada de referencia: 9 h, comida incluida. Muestra las horas de la jornada, de la semana, las horas extra (más de 45 h semanales, solo responsables y administradores), el cuadrante y el historial de 31 días.
 
 ## Qué tienes que hacer tú (unos 15 minutos)
 

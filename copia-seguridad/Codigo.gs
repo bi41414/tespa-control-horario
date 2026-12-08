@@ -1,7 +1,7 @@
 /**
  * TESPA · Control horario — Copia de seguridad diaria en Google Sheets.
  *
- * Cada madrugada copia los fichajes, correcciones y validaciones del día anterior
+ * Cada madrugada copia los fichajes, correcciones y validaciones de la jornada de anteayer
  * a una hoja de cálculo de tu Google Drive ("TESPA - Copia de seguridad fichajes"),
  * con una pestaña por mes. Es una segunda copia: los datos originales siguen en Firebase.
  *
@@ -21,8 +21,10 @@ function instalar() {
 }
 
 function copiaDiaria() {
-  const ayer = Utilities.formatDate(new Date(Date.now() - 24 * 3600 * 1000), ZONA, 'yyyy-MM-dd');
-  copiarFecha_(ayer);
+  // Se copia la jornada de anteayer: así ya están cerradas las jornadas que pasan de medianoche
+  // (la salida puede llegar hasta 16 h después de la entrada) y validadas por el responsable.
+  const anteayer = Utilities.formatDate(new Date(Date.now() - 48 * 3600 * 1000), ZONA, 'yyyy-MM-dd');
+  copiarFecha_(anteayer);
 }
 
 /** Para copiar días pasados a mano, por ejemplo: copiarRango('2026-12-01', '2026-12-31') */
