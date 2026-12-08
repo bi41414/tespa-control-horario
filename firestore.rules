@@ -78,14 +78,14 @@ service cloud.firestore {
       }
     }
 
-    // Cuadrante semanal: documento "<lunes>_<uid>" con { uid, semana, dias: { 'YYYY-MM-DD': {responsable, puesto, trabajo, observaciones} } }
+    // Cuadrante semanal: documento "<lunes>_<uid>" con { uid, semana, dias: { 'YYYY-MM-DD': {funcion, tarea, responsable, observaciones} } }
     match /cuadrantes/{id} {
       allow read: if autenticado() && (resource == null || resource.data.uid == request.auth.uid || gestiona(resource.data.uid));
       allow create, update: if esResponsable() && gestiona(request.resource.data.uid);
       allow delete: if esAdmin();
     }
 
-    // Catálogos de puestos y trabajos
+    // Catálogos (lista de tareas sugeridas)
     match /catalogos/{id} {
       allow read: if activo();
       allow write: if esAdmin();

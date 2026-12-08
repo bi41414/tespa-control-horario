@@ -101,6 +101,7 @@ select, textarea { font: inherit; padding: 10px; border: 1px solid #CCD3D6; bord
 .geo { text-decoration: none; }
 .horas { margin: 8px 0 0; }
 .tarjeta-val, .tarjeta-cua { margin-top: 12px; }
+.cua-encargado { border-left: 4px solid #4DBFE6; background: #EEF9FD; }
 .rejilla-cua { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .dias { display: flex; gap: 4px; margin: 8px 0; }
 .dias button { flex: 1; border: 1px solid #CCD3D6; background: #fff; border-radius: 8px; padding: 8px 0; cursor: pointer; font-size: .85rem; }

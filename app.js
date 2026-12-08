@@ -206,10 +206,16 @@ function pintarTarjetaCuadrante(el, dia, titulo) {
   const h = document.createElement('strong');
   h.textContent = titulo;
   const dl = document.createElement('dl');
-  for (const [k, etiqueta] of [['responsable', 'Responsable'], ['puesto', 'Puesto'], ['trabajo', 'Trabajo'], ['observaciones', 'Observaciones']]) {
-    if (!dia[k]) continue;
+  const valores = {
+    funcion: { operario: 'Operario', encargado: 'Encargado' }[dia.funcion] || '',
+    tarea: dia.tarea || dia.trabajo || '',
+    responsable: dia.responsable,
+    observaciones: dia.observaciones,
+  };
+  for (const [k, etiqueta] of [['funcion', 'Función'], ['tarea', 'Tarea'], ['responsable', 'Responsable'], ['observaciones', 'Observaciones']]) {
+    if (!valores[k]) continue;
     const dt = document.createElement('dt'); dt.textContent = etiqueta;
-    const dd = document.createElement('dd'); dd.textContent = dia[k];
+    const dd = document.createElement('dd'); dd.textContent = valores[k];
     dl.append(dt, dd);
   }
   el.append(h, dl);

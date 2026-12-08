@@ -66,6 +66,7 @@
           <strong id="cua-titulo"></strong>
           <button id="cua-sig" class="btn-enlace">Semana siguiente ›</button>
         </div>
+        <p class="nota">Elige el día y asigna a cada persona su función (operario o encargado) y su tarea. Los encargados se marcan en azul.</p>
         <div id="cua-dias" class="dias"></div>
         <div class="acciones">
           <button id="cua-copiar-semana" class="btn btn-secundario">Copiar semana anterior</button>
@@ -74,7 +75,6 @@
         <div id="cua-lista"></div>
         <button id="cua-guardar" class="btn btn-principal">Guardar cuadrante de la semana</button>
         <p id="cua-msg" class="msg" role="status"></p>
-        <datalist id="dl-puestos"></datalist>
         <datalist id="dl-trabajos"></datalist>
       </div>
 
@@ -130,9 +130,8 @@
 
       <!-- Listas (solo administrador) -->
       <div id="tab-listas" class="tab" hidden>
-        <p class="nota">Una opción por línea. Aparecen como sugerencias al rellenar el cuadrante.</p>
-        <label>Puestos <textarea id="lis-puestos" rows="8"></textarea></label>
-        <label>Trabajos <textarea id="lis-trabajos" rows="8"></textarea></label>
+        <p class="nota">Una tarea por línea. Aparecen como sugerencias al rellenar la tarea del día en el cuadrante (también se puede escribir cualquier otra).</p>
+        <label>Tareas <textarea id="lis-trabajos" rows="10"></textarea></label>
         <button id="lis-guardar" class="btn btn-principal">Guardar listas</button>
         <p id="lis-msg" class="msg" role="status"></p>
       </div>

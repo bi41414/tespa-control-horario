@@ -27,7 +27,8 @@ let personas = [];            // usuarios visibles para mí
 let fechaVal = fechaMadrid();
 let semana = lunesDe(fechaMadrid());
 let diaCua = 0;               // 0 = lunes
-let cuadrante = {};           // uid -> { fecha -> {responsable, puesto, trabajo, observaciones} }
+let cuadrante = {};           // uid -> { fecha -> {funcion, tarea, responsable, observaciones} }
+const FUNCIONES = { operario: 'Operario', encargado: 'Encargado' };
 
 function el(tag, props = {}, ...hijos) {
   const e = document.createElement(tag);
@@ -275,16 +276,21 @@ function pintarCuadrante() {
     const set = (campo) => (e) => {
       const dia = (cuadrante[p.uid][fecha] ||= {});
       dia[campo] = e.target.value;
+      if (campo === 'tarea') delete dia.trabajo;
+      if (campo === 'funcion') e.target.closest('.tarjeta-cua').classList.toggle('cua-encargado', e.target.value === 'encargado');
     };
-    const selResp = el('select', { onchange: set('responsable') },
+    const selFuncion = el('select', { onchange: set('funcion'), title: 'Función del día' },
+      el('option', { value: '' }, '— Función —'),
+      Object.entries(FUNCIONES).map(([k, n]) => el('option', { value: k, selected: v.funcion === k }, n)));
+    const selResp = el('select', { onchange: set('responsable'), title: 'Responsable' },
       el('option', { value: '' }, '— Responsable —'),
       responsablesDe(p.equipo).map((r) => el('option', { value: r.nombre, selected: v.responsable === r.nombre }, r.nombre)));
-    return el('div', { class: 'tarjeta tarjeta-cua' },
+    return el('div', { class: 'tarjeta tarjeta-cua' + (v.funcion === 'encargado' ? ' cua-encargado' : '') },
       el('div', { class: 'tarjeta-cab' }, el('strong', {}, p.nombre), el('span', { class: 'chip chip-gris' }, EQUIPOS[p.equipo] || '')),
       el('div', { class: 'rejilla-cua' },
+        selFuncion,
+        el('input', { placeholder: 'Tarea del día', list: 'dl-trabajos', value: v.tarea ?? v.trabajo ?? '', oninput: set('tarea') }),
         selResp,
-        el('input', { placeholder: 'Puesto', list: 'dl-puestos', value: v.puesto || '', oninput: set('puesto') }),
-        el('input', { placeholder: 'Trabajo', list: 'dl-trabajos', value: v.trabajo || '', oninput: set('trabajo') }),
         el('input', { placeholder: 'Observaciones', value: v.observaciones || '', oninput: set('observaciones') })));
   }));
 }
@@ -400,22 +406,17 @@ $('per-form').addEventListener('submit', async (e) => {
 });
 
 // ---------- Listas ----------
-let listas = { puestos: [], trabajos: [] };
+let listas = { trabajos: [] };
 async function cargarListas() {
-  const [p, t] = await Promise.all([getDoc(doc(db, 'catalogos', 'puestos')), getDoc(doc(db, 'catalogos', 'trabajos'))]);
-  listas = { puestos: p.exists() ? p.data().items || [] : [], trabajos: t.exists() ? t.data().items || [] : [] };
-  $('dl-puestos').replaceChildren(...listas.puestos.map((x) => el('option', { value: x })));
+  const t = await getDoc(doc(db, 'catalogos', 'trabajos'));
+  listas = { trabajos: t.exists() ? t.data().items || [] : [] };
   $('dl-trabajos').replaceChildren(...listas.trabajos.map((x) => el('option', { value: x })));
-  $('lis-puestos').value = listas.puestos.join('\n');
   $('lis-trabajos').value = listas.trabajos.join('\n');
 }
 $('lis-guardar').addEventListener('click', async () => {
   const leer = (id) => [...new Set($(id).value.split('\n').map((s) => s.trim()).filter(Boolean))];
   try {
-    await Promise.all([
-      setDoc(doc(db, 'catalogos', 'puestos'), { items: leer('lis-puestos') }),
-      setDoc(doc(db, 'catalogos', 'trabajos'), { items: leer('lis-trabajos') }),
-    ]);
+    await setDoc(doc(db, 'catalogos', 'trabajos'), { items: leer('lis-trabajos') });
     msg('lis-msg', 'Listas guardadas.', 'ok');
     cargarListas();
   } catch (e) { console.error(e); msg('lis-msg', 'No se pudieron guardar.', 'error'); }
