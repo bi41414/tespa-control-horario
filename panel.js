@@ -340,6 +340,130 @@ $('cua-guardar').addEventListener('click', async () => {
   }
 });
 
+// ---------- Cronograma en Excel ----------
+function cargarExcelJS() {
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/exceljs.min.js';
+    sc.onload = () => ok(window.ExcelJS);
+    sc.onerror = mal;
+    document.head.append(sc);
+  });
+}
+
+$('cua-excel').addEventListener('click', async () => {
+  msg('cua-msg', 'Preparando el Excel…');
+  try {
+    const ExcelJS = await cargarExcelJS();
+    const fechas = [0, 1, 2, 3, 4].map((i) => sumarDias(semana, i));
+    const cabDias = fechas.map((f) => nombreDia(f, { weekday: 'long', day: 'numeric', month: 'short' }));
+    const gente = personasFiltradas().filter((p) => p.rol !== 'admin')
+      .sort((a, b) => (a.equipo || '').localeCompare(b.equipo || '') || (a.nombre || '').localeCompare(b.nombre || '', 'es'));
+    const tareaDe = (v) => (v?.tarea ?? v?.trabajo ?? '').trim();
+    const titulo = `Cronograma semana ${nombreDia(semana, { day: 'numeric', month: 'long' })} – ${nombreDia(fechas[4], { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'TESPA Control horario';
+    const AZUL = 'FF4DBFE6', AZUL_CLARO = 'FFEEF9FD', GRIS = 'FFF2F4F5';
+    const borde = { style: 'thin', color: { argb: 'FFD0D7DB' } };
+    const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+    const preparar = (ws, cabeceras, anchos) => {
+      ws.mergeCells(1, 1, 1, cabeceras.length);
+      Object.assign(ws.getCell(1, 1), { value: `TESPA · ${titulo}` });
+      ws.getCell(1, 1).font = { bold: true, size: 14 };
+      ws.getRow(2).values = [`Generado el ${nombreDia(fechaMadrid(), { day: 'numeric', month: 'long', year: 'numeric' })} por ${yo.nombre}`];
+      ws.getRow(2).font = { italic: true, color: { argb: 'FF6B7780' } };
+      const cab = ws.getRow(4);
+      cab.values = cabeceras;
+      cab.eachCell((c) => {
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: AZUL } };
+        c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        c.border = bordes;
+      });
+      cab.height = 30;
+      anchos.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+      ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 4 }];
+      ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+    };
+    const ajustarAlto = (fila) => {
+      let lineas = 1;
+      fila.eachCell((c) => { lineas = Math.max(lineas, String(c.value ?? '').split('\n').length); });
+      fila.height = Math.max(20, lineas * 15 + 4);
+    };
+    const estilo = (c, fondo) => {
+      c.alignment = { vertical: 'top', wrapText: true };
+      c.border = bordes;
+      if (fondo) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fondo } };
+    };
+
+    // Hoja 1: por trabajador
+    const ws1 = wb.addWorksheet('Por trabajador');
+    preparar(ws1, ['Trabajador', 'Equipo', ...cabDias], [26, 12, 28, 28, 28, 28, 28]);
+    for (const p of gente) {
+      const dias = cuadrante[p.uid] || {};
+      const celdas = fechas.map((f) => {
+        const v = dias[f] || {};
+        const partes = [];
+        if (tareaDe(v)) partes.push(tareaDe(v));
+        if (v.funcion === 'encargado') partes.push('★ Encargado');
+        if (v.responsable) partes.push(`Resp.: ${v.responsable}`);
+        if (v.observaciones) partes.push(`Obs.: ${v.observaciones}`);
+        return partes.join('\n');
+      });
+      const fila = ws1.addRow([p.nombre, EQUIPOS[p.equipo] || '', ...celdas]);
+      fila.eachCell({ includeEmpty: true }, (c, n) => {
+        const v = n > 2 ? (dias[fechas[n - 3]] || {}) : {};
+        estilo(c, n <= 2 ? GRIS : (v.funcion === 'encargado' ? AZUL_CLARO : null));
+        if (n === 1) c.font = { bold: true };
+      });
+      ajustarAlto(fila);
+    }
+
+    // Hoja 2: por trabajo / proyecto
+    const trabajos = new Map(); // tarea -> { fecha -> {personas:[], encargados:[]}, responsables:Set }
+    for (const p of gente) {
+      for (const f of fechas) {
+        const v = (cuadrante[p.uid] || {})[f];
+        const t = tareaDe(v);
+        if (!t) continue;
+        if (!trabajos.has(t)) trabajos.set(t, { dias: {}, responsables: new Set(), encargados: new Set() });
+        const tr = trabajos.get(t);
+        const d = (tr.dias[f] ||= []);
+        d.push(v.funcion === 'encargado' ? `★ ${p.nombre}` : p.nombre);
+        if (v.responsable) tr.responsables.add(v.responsable);
+        if (v.funcion === 'encargado') tr.encargados.add(p.nombre);
+      }
+    }
+    const ws2 = wb.addWorksheet('Por trabajo');
+    preparar(ws2, ['Trabajo / proyecto', 'Responsable(s)', ...cabDias, 'Encargado(s)'], [30, 22, 24, 24, 24, 24, 24, 22]);
+    ws2.views = [{ state: 'frozen', xSplit: 2, ySplit: 4 }];
+    for (const [t, tr] of [...trabajos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+      const fila = ws2.addRow([t, [...tr.responsables].join('\n'), ...fechas.map((f) => (tr.dias[f] || []).join('\n')), [...tr.encargados].join('\n')]);
+      fila.eachCell({ includeEmpty: true }, (c, n) => {
+        estilo(c, n <= 2 ? GRIS : (n >= 3 && n <= 7 && c.value ? AZUL_CLARO : null));
+        if (n === 1) c.font = { bold: true };
+      });
+      ajustarAlto(fila);
+    }
+    if (!trabajos.size) ws2.addRow(['No hay tareas asignadas esta semana.']);
+    ws1.addRow([]);
+    ws1.addRow(['★ = encargado ese día. Fondo azul = encargado.']).font = { italic: true, color: { argb: 'FF6B7780' } };
+
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `TESPA-cronograma-${semana}.xlsx`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    msg('cua-msg', 'Excel descargado. Incluye lo que ves en pantalla; si has cambiado algo, recuerda también Guardar.', 'ok');
+  } catch (e) {
+    console.error(e);
+    msg('cua-msg', 'No se pudo generar el Excel.', 'error');
+  }
+});
+
 // ---------- Personas ----------
 let editando = null;
 function pintarPersonas() {
