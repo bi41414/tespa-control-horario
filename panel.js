@@ -42,6 +42,8 @@ function el(tag, props = {}, ...hijos) {
 }
 function msg(id, texto, tipo = '') { const e = $(id); e.textContent = texto; e.className = 'msg ' + tipo; }
 const esAdmin = () => yo?.rol === 'admin';
+// Máximo de personas activas con cada papel de gestión.
+const MAXIMOS = { admin: 2, responsable: 2 };
 function mostrar(v) { for (const id of ['vista-cargando', 'vista-sin-permiso', 'vista-panel']) $(id).hidden = id !== v; }
 
 // ---------- Arranque ----------
@@ -88,7 +90,7 @@ function refrescarPestana() {
   if (pestana === 'tab-cuadrante') cargarCuadrante();
   if (pestana === 'tab-personas') pintarPersonas();
   if (pestana === 'tab-listas') cargarListas();
-  if (pestana === 'tab-informes') prepararInformes();
+  if (pestana === 'tab-informes' && esAdmin()) prepararInformes();
 }
 
 // ---------- Validación ----------
@@ -377,6 +379,14 @@ $('per-form').addEventListener('submit', async (e) => {
     nombre: $('per-nombre').value.trim(), dni: $('per-dni').value.trim(),
     rol: $('per-rol').value, equipo: $('per-equipo').value, activo: $('per-activo').checked,
   };
+  const max = MAXIMOS[datos.rol];
+  if (max && datos.activo) {
+    const otros = personas.filter((x) => x.activo && x.rol === datos.rol && x.uid !== editando?.uid).length;
+    if (otros >= max) {
+      msg('per-msg', `Ya hay ${max} ${datos.rol === 'admin' ? 'administradores' : 'responsables'} activos. Cambia o da de baja a uno antes.`, 'error');
+      return;
+    }
+  }
   msg('per-msg', 'Guardando…');
   try {
     let uid = editando?.uid;
