@@ -746,10 +746,17 @@ $('inf-nomina').addEventListener('click', () => {
         el('td', {}, h(w.trabajoMs)), el('td', {}, `${w.referenciaH} h`), el('td', {}, h(w.extraMs)))))),
     el('p', { class: 'total' }, 'Total horas extra del mes: ', el('strong', {}, h(r.extraMs))),
     el('div', { class: 'firmas' }, el('div', {}, 'Firma de la empresa'), el('div', {}, 'Recibí, el trabajador'))));
-  const ventana = window.open('', '_blank');
-  if (!ventana) return alert('Permite las ventanas emergentes para imprimir las hojas.');
-  ventana.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Horas extra ${mes}</title><link rel="stylesheet" href="${new URL('styles.css', location.href)}"><base href="${location.href}"></head><body class="imprimir-nomina"></body></html>`);
-  ventana.document.close();
-  ventana.document.body.append(...hojas.map((x) => ventana.document.importNode(x, true)));
-  setTimeout(() => ventana.print(), 500);
+  // Se muestran en una capa dentro del propio panel (sin ventanas nuevas, que en el móvil no tienen botón de volver).
+  if (!hojas.length) return alert('No hay horas este mes.');
+  $('nomina-hojas').replaceChildren(...hojas);
+  $('capa-nomina').hidden = false;
+  document.body.classList.add('con-capa');
+  window.scrollTo(0, 0);
 });
+function cerrarNomina() {
+  $('capa-nomina').hidden = true;
+  document.body.classList.remove('con-capa');
+}
+$('nomina-volver').addEventListener('click', cerrarNomina);
+$('nomina-imprimir').addEventListener('click', () => window.print());
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('capa-nomina').hidden) cerrarNomina(); });
