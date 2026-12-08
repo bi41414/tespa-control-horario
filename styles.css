@@ -148,3 +148,14 @@ body.imprimir-nomina { padding: 24px; }
 .tabla-scroll { overflow-x: auto; }
 .tabla-permisos th[scope], .tabla-permisos tbody th { color: inherit; font-weight: 600; }
 .tabla-permisos td, .tabla-permisos th { vertical-align: top; }
+
+.selector-vista { display: flex; background: #EEF2F4; border-radius: 10px; padding: 3px; margin: 8px 0; }
+.selector-vista button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 8px; font-size: .9rem; color: var(--gris); cursor: pointer; }
+.selector-vista button.activa { background: #fff; color: var(--azul-osc); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tarjeta-trabajo { margin-top: 10px; }
+.tarjeta-trabajo .nota { margin: 2px 0 6px; }
+.gente { list-style: none; margin: 0; padding: 0; }
+.gente li { padding: 4px 0; border-top: 1px solid #F0F2F3; }
+.gente li.encargado { font-weight: 700; color: var(--azul-osc); }
+.gente li.soy-yo { background: #EEF9FD; }
+.gente small { font-weight: 400; color: var(--gris); }

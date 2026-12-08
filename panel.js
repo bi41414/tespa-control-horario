@@ -331,7 +331,7 @@ $('cua-guardar').addEventListener('click', async () => {
       for (const [f, v] of Object.entries(dias)) {
         if (f >= semana && f <= sumarDias(semana, 6) && Object.values(v).some((x) => x)) limpio[f] = v;
       }
-      return setDoc(doc(db, 'cuadrantes', `${semana}_${uid}`), { uid, equipo: p?.equipo || null, semana, dias: limpio, actualizadoPor: yo.nombre, actualizadoEn: serverTimestamp() });
+      return setDoc(doc(db, 'cuadrantes', `${semana}_${uid}`), { uid, nombre: p?.nombre || '', equipo: p?.equipo || null, semana, dias: limpio, actualizadoPor: yo.nombre, actualizadoEn: serverTimestamp() });
     }));
     msg('cua-msg', 'Cuadrante guardado. Los operarios ya lo ven en su app.', 'ok');
   } catch (e) {

@@ -78,9 +78,10 @@ service cloud.firestore {
       }
     }
 
-    // Cuadrante semanal: documento "<lunes>_<uid>" con { uid, semana, dias: { 'YYYY-MM-DD': {funcion, tarea, responsable, observaciones} } }
+    // Cuadrante semanal: documento "<lunes>_<uid>" con { uid, nombre, equipo, semana, dias: { 'YYYY-MM-DD': {funcion, tarea, responsable, observaciones} } }
     match /cuadrantes/{id} {
-      allow read: if autenticado() && (resource == null || resource.data.uid == request.auth.uid || gestiona(resource.data.uid));
+      // Todo el personal activo puede ver el cuadrante de la empresa (quién hace qué cada día).
+      allow read: if activo();
       allow create, update: if esResponsable() && gestiona(request.resource.data.uid);
       allow delete: if esAdmin();
     }

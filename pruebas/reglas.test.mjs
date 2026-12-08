@@ -61,6 +61,9 @@ await t('lee cuadrante inexistente', assertSucceeds(getDoc(doc(db('op1'), 'cuadr
 await t('resp guarda cuadrante de su equipo', assertSucceeds(setDoc(doc(db('respObra'), 'cuadrantes/2026-11-30_op1'), { uid: 'op1', semana: '2026-11-30', dias: {} })));
 await t('resp NO guarda cuadrante de otro equipo', assertFails(setDoc(doc(db('respObra'), 'cuadrantes/2026-11-30_op2'), { uid: 'op2', semana: '2026-11-30', dias: {} })));
 await t('operario lee su cuadrante', assertSucceeds(getDoc(doc(db('op1'), 'cuadrantes/2026-11-30_op1'))));
+await t('operario lee cuadrante de un compañero', assertSucceeds(getDoc(doc(db('op1'), 'cuadrantes/2026-11-30_op2'))));
+await t('operario lista el cuadrante de la semana', assertSucceeds(getDocs(query(collection(db('op1'), 'cuadrantes'), where('semana', '==', '2026-11-30')))));
+await t('sin sesión NO lee cuadrante', assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'cuadrantes/2026-11-30_op1'))));
 await t('operario NO edita cuadrante', assertFails(setDoc(doc(db('op1'), 'cuadrantes/2026-11-30_op1'), { uid: 'op1', dias: {} })));
 await t('admin guarda listas', assertSucceeds(setDoc(doc(db('admin'), 'catalogos/puestos'), { items: ['A'] })));
 await t('operario lee listas', assertSucceeds(getDoc(doc(db('op1'), 'catalogos/puestos'))));

@@ -291,6 +291,7 @@ async function cargarCuadrante() {
   const cont = $('cuadrante-semana');
   const domingo = sumarDias(semanaCuadrante, 6);
   $('sem-titulo').textContent = `${nombreDia(semanaCuadrante, { day: 'numeric', month: 'short' })} – ${nombreDia(domingo, { day: 'numeric', month: 'short' })}`;
+  if (vistaEmpresa) return cargarEmpresa();
   cont.textContent = 'Cargando…';
   try {
     const dias = await cuadranteDe(semanaCuadrante);
@@ -307,6 +308,73 @@ async function cargarCuadrante() {
     cont.textContent = 'No se pudo cargar el cuadrante.';
   }
 }
+// ---------- Cuadrante de toda la empresa ----------
+const EQUIPOS = { obra: 'Obra', produccion: 'Producción' };
+let vistaEmpresa = false;
+let diaEmpresa = Math.max(0, [0, 1, 2, 3, 4].findIndex((i) => sumarDias(lunesDe(fechaMadrid()), i) === fechaMadrid()));
+let docsEmpresa = [];
+function nodo(tag, clase, texto) { const e = document.createElement(tag); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; }
+
+function cambiarVista(empresa) {
+  vistaEmpresa = empresa;
+  $('vista-mio').classList.toggle('activa', !empresa);
+  $('vista-empresa').classList.toggle('activa', empresa);
+  $('cuadrante-semana').hidden = empresa;
+  $('cuadrante-empresa').hidden = !empresa;
+  cargarCuadrante();
+}
+$('vista-mio').addEventListener('click', () => cambiarVista(false));
+$('vista-empresa').addEventListener('click', () => cambiarVista(true));
+
+async function cargarEmpresa() {
+  $('emp-lista').textContent = 'Cargando…';
+  try {
+    const snap = await getDocs(query(collection(db, 'cuadrantes'), where('semana', '==', semanaCuadrante)));
+    docsEmpresa = snap.docs.map((d) => d.data());
+    pintarEmpresa();
+  } catch (e) {
+    console.error(e);
+    $('emp-lista').textContent = 'No se pudo cargar el cuadrante de la empresa.';
+  }
+}
+
+function pintarEmpresa() {
+  const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+  $('emp-dias').replaceChildren(...dias.map((n, i) => {
+    const b = nodo('button', i === diaEmpresa ? 'activa' : '', `${n} ${nombreDia(sumarDias(semanaCuadrante, i), { day: 'numeric' })}`);
+    b.addEventListener('click', () => { diaEmpresa = i; pintarEmpresa(); });
+    return b;
+  }));
+  const fecha = sumarDias(semanaCuadrante, diaEmpresa);
+  const trabajos = new Map();
+  for (const d of docsEmpresa) {
+    const v = d.dias?.[fecha];
+    const tarea = (v?.tarea ?? v?.trabajo ?? '').trim();
+    if (!tarea) continue;
+    if (!trabajos.has(tarea)) trabajos.set(tarea, { gente: [], responsables: new Set() });
+    const t = trabajos.get(tarea);
+    t.gente.push({ nombre: d.nombre || 'Sin nombre', encargado: v.funcion === 'encargado', equipo: d.equipo, yo: d.uid === usuario.uid });
+    if (v.responsable) t.responsables.add(v.responsable);
+  }
+  const lista = $('emp-lista');
+  lista.replaceChildren();
+  if (!trabajos.size) { lista.append(nodo('p', 'msg', 'No hay trabajos asignados este día.')); return; }
+  for (const [tarea, t] of [...trabajos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))) {
+    const tarjeta = nodo('div', 'tarjeta tarjeta-trabajo');
+    tarjeta.append(nodo('strong', '', tarea));
+    if (t.responsables.size) tarjeta.append(nodo('p', 'nota', `Responsable: ${[...t.responsables].join(', ')}`));
+    const ul = nodo('ul', 'gente');
+    t.gente.sort((a, b) => (b.encargado - a.encargado) || a.nombre.localeCompare(b.nombre, 'es'));
+    for (const g of t.gente) {
+      const li = nodo('li', (g.encargado ? 'encargado ' : '') + (g.yo ? 'soy-yo' : ''), `${g.encargado ? '★ ' : ''}${g.nombre}${g.yo ? ' (tú)' : ''}`);
+      li.append(nodo('small', '', ` · ${EQUIPOS[g.equipo] || ''}${g.encargado ? ' · Encargado' : ''}`));
+      ul.append(li);
+    }
+    tarjeta.append(ul);
+    lista.append(tarjeta);
+  }
+}
+
 $('sem-ant').addEventListener('click', () => { semanaCuadrante = sumarDias(semanaCuadrante, -7); cargarCuadrante(); });
 $('sem-sig').addEventListener('click', () => { semanaCuadrante = sumarDias(semanaCuadrante, 7); cargarCuadrante(); });
 
