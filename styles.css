@@ -159,3 +159,7 @@ body.imprimir-nomina { padding: 24px; }
 .gente li.encargado { font-weight: 700; color: var(--azul-osc); }
 .gente li.soy-yo { background: #EEF9FD; }
 .gente small { font-weight: 400; color: var(--gris); }
+
+.acciones-persona { white-space: nowrap; }
+.acciones-persona .btn-enlace { margin-right: 10px; }
+.btn-enlace.peligro { color: #C0392B; }

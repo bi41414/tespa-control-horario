@@ -467,7 +467,7 @@ $('cua-excel').addEventListener('click', async () => {
 // ---------- Personas ----------
 let editando = null;
 function pintarPersonas() {
-  const gente = personasFiltradas({ soloActivos: false });
+  const gente = personasFiltradas({ soloActivos: !$('per-ver-bajas').checked });
   $('per-lista').replaceChildren(el('table', { class: 'tabla' },
     el('thead', {}, el('tr', {}, ['Nombre', 'Papel', 'Equipo', 'Estado', ''].map((t) => el('th', {}, t)))),
     el('tbody', {}, gente.map((p) => el('tr', { class: p.activo ? '' : 'inactivo' },
@@ -475,8 +475,30 @@ function pintarPersonas() {
       el('td', {}, ROLES[p.rol] || p.rol),
       el('td', {}, EQUIPOS[p.equipo] || p.equipo),
       el('td', {}, p.activo ? 'Activo' : 'Baja'),
-      el('td', {}, el('button', { class: 'btn-enlace', onclick: () => abrirPersona(p) }, 'Editar')))))));
+      el('td', { class: 'acciones-persona' },
+        el('button', { class: 'btn-enlace', onclick: () => abrirPersona(p) }, 'Editar'),
+        p.uid !== yo.uid ? el('button', { class: 'btn-enlace', onclick: () => cambiarAlta(p) }, p.activo ? 'Dar de baja' : 'Reactivar') : null,
+        null))))),
+    el('p', { class: 'nota' }, '«Dar de baja» quita a la persona de la app: ya no puede entrar ni fichar, y deja de salir en validación y cuadrante. Sus registros se conservan, como exige la ley (4 años), y siguen saliendo en los informes de los meses que trabajó.'));
 }
+
+async function cambiarAlta(p) {
+  const baja = p.activo;
+  if (baja && !confirm(`¿Dar de baja a ${p.nombre}? No podrá entrar ni fichar. Sus registros se conservan.`)) return;
+  if (!baja) {
+    const max = MAXIMOS[p.rol];
+    if (max && personas.filter((x) => x.activo && x.rol === p.rol).length >= max) {
+      alert(`Ya hay ${max} ${p.rol === 'admin' ? 'administradores' : 'responsables'} activos.`);
+      return;
+    }
+  }
+  try {
+    await setDoc(doc(db, 'usuarios', p.uid), { activo: !baja }, { merge: true });
+    await cargarPersonas();
+    pintarPersonas();
+  } catch (e) { console.error(e); alert('No se pudo guardar el cambio.'); }
+}
+
 
 function abrirPersona(p = null) {
   editando = p;
@@ -508,6 +530,7 @@ $('per-equipo').addEventListener('change', () => {
   else if ($('per-rol').value === 'admin') $('per-rol').value = 'responsable';
 });
 $('per-nuevo').addEventListener('click', () => abrirPersona(null));
+$('per-ver-bajas').addEventListener('change', () => pintarPersonas());
 $('per-cancelar').addEventListener('click', () => { $('per-form').hidden = true; });
 
 $('per-form').addEventListener('submit', async (e) => {
